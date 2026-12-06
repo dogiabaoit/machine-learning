@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mô phỏng thuật toán ML</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: phòng thí nghiệm ban đêm – rõ ràng, kiên nhẫn, để người học tự nghịch
+IDEA: một bàn thí nghiệm: mỗi thuật toán là một thí nghiệm chạy được, kèm ghi chép
+PICTURE: hình vuông lớn – dữ liệu, ranh giới quyết định và các bước học chuyển động
+COLOUR/TYPE: nền tím-đen #1a0f1f, hồng, xanh trời, chanh cho các lớp; Inter Tight + Inter
+LAYOUT: thanh chọn thuật toán; hình bên trái, điều khiển + số đo bên phải; ghi chú và code bên dưới */
+:root{color-scheme:dark;--bg:#1a0f1f;--p1:#22152a;--p2:#2d1f35;--ln:#3f2d49;--ink:#f7eef5;--mut:#bfadc7;--rose:#ff8fa3;--sky:#7cc6ff;--lime:#c6f08a;--dusk:#8f7aa8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+a{color:var(--rose)}button{font:inherit;color:inherit}:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+table{width:100%;border-collapse:collapse;max-width:1240px}th,td{text-align:left;vertical-align:top;padding:11px 12px;border-bottom:1px solid var(--ln)}th{color:var(--mut);font-weight:500;font-size:14px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:rgba(26,15,31,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+.top .in{display:flex;align-items:center;gap:12px;padding:6px max(5vw,16px)}
+.brand{font:600 17px "Inter Tight",sans-serif;white-space:nowrap;color:var(--ink);text-decoration:none}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;padding:4px 0}.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;display:flex;align-items:center;padding:0 13px;min-height:40px;border-radius:999px;color:var(--mut);text-decoration:none;font-size:14px;white-space:nowrap}
+.tabs a:hover{color:var(--ink);background:var(--p2)}.tabs a[aria-current]{background:var(--rose);color:#1a0f1f;font-weight:600}
+.tabs i{flex:none;width:1px;background:var(--ln);margin:8px 6px}
+@media(max-width:600px){.brand{display:none}}
+</style>
+<nav class="top"><div class="in"><a class="brand" href="#chon">Bàn thí nghiệm ML</a><div class="tabs" id="tabs"></div></div></nav>
+
+<style>
+.grp{color:var(--rose);font-weight:600;font-size:14px;margin:0 0 8px}
+.vh{padding-bottom:6px}.vh h1{font-size:clamp(30px,4.4vw,48px);font-weight:700;max-width:22ch}
+.lede{max-width:70ch;color:var(--mut);font-size:17px;margin:14px 0 0}
+.lab{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start;max-width:1240px}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;aspect-ratio:1;width:100%;max-width:620px;border-radius:14px;overflow:hidden;border:1px solid var(--ln);touch-action:manipulation;background:#160c1a}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.hint{color:var(--mut);font-size:14.5px;margin:12px 0 0;max-width:620px}
+.panel{display:grid;gap:14px}
+.ctrls{display:grid;gap:14px;background:var(--p1);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.sl{display:grid;gap:2px;font-size:14px;color:var(--mut)}.sl output{color:var(--ink);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--rose);height:30px;margin:0}
+input[type=text]{width:100%;font:16px Inter,sans-serif;padding:11px 12px;border-radius:10px;border:1px solid var(--ln);background:#140a18;color:var(--ink)}
+.ch>span{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}.ch>div,.bts{display:flex;flex-wrap:wrap;gap:6px}
+.ch button,.bt{min-height:40px;padding:7px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--p2);cursor:pointer;font-size:14px;text-align:left}
+.ch button:hover,.bt:hover{border-color:var(--mut)}.ch button[aria-pressed=true]{background:var(--ink);color:#1a0f1f;border-color:var(--ink);font-weight:600}
+.bt.pri{background:var(--rose);color:#1a0f1f;border-color:var(--rose);font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px}
+.read{background:var(--p1);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;font-size:15px}
+.kv{display:grid;gap:6px}.kv div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px dashed var(--ln);padding-bottom:5px}.kv span{color:var(--mut)}.kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.note{margin:10px 0 0;font-size:14.5px}.note.warn{color:var(--lime)}
+.bars{display:grid;gap:6px;margin-top:10px;font-size:14px}.bars div{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center}.bars div.on{color:var(--lime);font-weight:600}
+.bar{height:9px;background:var(--p2);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--rose);border-radius:5px}.bars b{text-align:right;font-variant-numeric:tabular-nums}
+pre.rules{font:12.5px/1.45 "JetBrains Mono",monospace;max-height:230px;overflow:auto;background:#140a18;padding:10px 12px;border-radius:10px;margin:10px 0 0}
+.spk{width:100%;height:46px;display:block;margin-top:10px}.lg{font-size:13px;color:var(--mut);margin:4px 0 0}.lg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 5px 0 8px;background:var(--c)}
+.net{width:100%;height:auto;display:block;margin-top:10px}
+.spam{background:var(--p1);border:1px solid var(--ln);border-radius:14px;padding:16px;display:grid;gap:12px}.spam h3{font-size:19px}
+.big{font:600 26px "Inter Tight",sans-serif;margin:0}.words{display:flex;flex-wrap:wrap;gap:6px}.words span{padding:4px 9px;border-radius:8px;font-size:14px;background:var(--p2)}
+.spam ul{margin:8px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
+</style>
+<main id="view"></main>
+
+<style>
+.notes{padding-top:8px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;max-width:1240px}
+.card{background:var(--p1);border-radius:14px;padding:16px 18px;border:1px solid var(--ln)}.card h3{font-size:17px;margin-bottom:6px}.card p{margin:0;color:var(--mut)}
+.card ul{margin:0;padding-left:18px;color:var(--mut)}.card li+li{margin-top:6px}
+details.code{max-width:1240px;margin-top:14px;background:#140a18;border:1px solid var(--ln);border-radius:14px}
+details.code summary{cursor:pointer;padding:12px 18px;font-weight:600;min-height:44px;display:flex;align-items:center}
+details.code pre{margin:0;padding:4px 18px 18px;font:13px/1.6 "JetBrains Mono",monospace;color:#eadbf0}
+.cpw{display:flex;justify-content:flex-end;padding:0 14px}
+.pn{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1240px;margin-top:24px}
+.pn a{display:flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:12px;background:var(--p1);border:1px solid var(--ln);color:var(--ink);text-decoration:none}
+.hero h1{font-size:clamp(34px,5vw,52px);font-weight:700;max-width:18ch}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);max-width:1240px;align-items:start}
+@media(max-width:820px){.pick{grid-template-columns:minmax(0,1fr)}}
+.qs{display:grid;gap:18px;background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:18px}
+.q p{margin:0 0 8px;font-weight:600}.q div{display:flex;flex-wrap:wrap;gap:8px}
+.q button{min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--ln);background:var(--p2);cursor:pointer;font-size:15px;text-align:left}
+.q button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#1a0f1f;font-weight:600}
+.res{display:grid;gap:12px}.res h2{font-size:26px}
+.rec{display:grid;gap:4px;padding:16px 18px;border-radius:14px;background:var(--p2);border:1px solid var(--ln);color:var(--ink);text-decoration:none}
+.rec:first-of-type{border-color:var(--rose)}.rec b{font:600 20px "Inter Tight",sans-serif}.rec span{color:var(--mut)}.rec em{font-style:normal;color:var(--rose);font-weight:600;font-size:14px}
+.sec h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+.flow{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;max-width:1240px;counter-reset:s}
+.flow li{counter-increment:s;background:var(--p1);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;color:var(--mut)}
+.flow li::before{content:counter(s);display:block;font:700 28px "Inter Tight",sans-serif;color:var(--rose);margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;max-width:1240px}
+.grid a{display:grid;gap:2px;padding:14px 16px;border-radius:14px;background:var(--p1);border:1px solid var(--ln);text-decoration:none;color:var(--ink)}.grid a span{color:var(--mut);font-size:14px}
+td a{display:inline-block;margin:0 10px 4px 0}
+.foot{color:var(--mut);font-size:14px}
+</style>
+<footer class="band foot">Nội dung theo tài liệu “Các thuật toán Machine Learning phổ biến: mô tả, ví dụ, code Python và cách chọn”. Mô phỏng tự cài đặt bằng JavaScript trên dữ liệu 2 chiều tổng hợp để dễ nhìn; số liệu trong hình là của dữ liệu mẫu, không phải của các bộ dữ liệu sklearn trong code.</footer>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const PAL=['#ff8fa3','#7cc6ff','#c6f08a','#c9a7ff','#ffb38a','#6fe3c8','#f5e17a','#ff7ad9'];
+const RGB=PAL.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
+let S0=1;const seed=s=>{S0=(s*7919+104729)%2147483646+1};const rnd=()=>(S0=S0*16807%2147483647)/2147483647;
+const gauss=()=>{const u=rnd()||1e-9,v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const clamp=(v,a=.02,b=.98)=>Math.max(a,Math.min(b,v)),sig=z=>1/(1+Math.exp(-z)),f2=(v,d=2)=>Number(v).toFixed(d);
+const pct=v=>Math.round(v*100)+'%',pct1=v=>(Math.round(v*1000)/10).toString().replace('.',',')+'%';
+const am=a=>{let k=0;for(let i=1;i<a.length;i++)if(a[i]>a[k])k=i;return k};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kv=a=>'<div class="kv">'+a.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')+'</div>';
+const nC=P=>{let m=1;for(const p of P)m=Math.max(m,p.c);return m+1};
+const split=(P,f=.28)=>{for(const p of P)p.test=rnd()<f;return P};
+const acc=(P,f,t)=>{let n=0,k=0;for(const p of P)if(!!p.test===t){n++;if(f(p)===p.c)k++}return n?k/n:0};
+const FMT={};
+const sl=(id,l,mn,mx,st,f)=>{FMT[id]=f||(v=>v);return `<label class="sl"><span>${l}<output id="o-${id}"></output></span><input type="range" id="${id}" min="${mn}" max="${mx}" step="${st}"></label>`};
+const ch=(id,l,opts)=>`<div class="ch" data-id="${id}"><span>${l}</span><div>${opts.map(([v,t])=>`<button type="button" data-v="${v}">${t}</button>`).join('')}</div></div>`;
+const bt=(id,t,c='')=>`<button type="button" class="bt ${c}" data-act="${id}">${t}</button>`;
+const bts=(...a)=>`<div class="bts">${a.join('')}</div>`;
+const tapUI=(n,q)=>ch('tap','Chạm vào hình để',[...(q?[['q','Đặt điểm hỏi']]:[]),...[0,1,2].slice(0,n).map(i=>[String(i),`<i class="dot" style="--c:${PAL[i]}"></i>Thêm lớp ${i}`])]);
+const addTap=(s,x,y)=>s.P.push({x,y,c:+s.o.tap,test:false});
+const barRows=(rows,mx)=>'<div class="bars">'+rows.map(([l,v,t,on])=>`<div class="${on?'on':''}"><span>${l}</span><span class="bar"><i style="width:${Math.max(2,v/(mx||1)*100)}%"></i></span><b>${t}</b></div>`).join('')+'</div>';
+function spark(series,cols,h=46){const all=series.flat();if(all.length<3)return'';const W=240,mx=Math.max(...all),mn=Math.min(...all),r=mx-mn||1;return `<svg class="spk" viewBox="0 0 ${W} ${h}" preserveAspectRatio="none">`+series.map((s,k)=>s.length<2?'':`<polyline fill="none" stroke="${cols[k]}" stroke-width="2" vector-effect="non-scaling-stroke" points="${s.map((v,i)=>`${(i/(s.length-1)*W).toFixed(1)},${(h-3-(v-mn)/r*(h-6)).toFixed(1)}`).join(' ')}"/>`).join('')+'</svg>'}
+
+/* ---------- dữ liệu mẫu ---------- */
+function data(kind,n=120,s=3){seed(s);const P=[],A=(x,y,c)=>P.push({x:clamp(x),y:clamp(y),c});
+ for(let i=0;i<n;i++){const c=i%2,t=rnd();
+  switch(kind){
+  case'blobs':A((c?.66:.34)+gauss()*.1,(c?.62:.38)+gauss()*.1,c);break;
+  case'blobs3':{const k=i%3,C=[[.28,.3],[.72,.32],[.5,.74]];A(C[k][0]+gauss()*.085,C[k][1]+gauss()*.085,k);break}
+  case'blobs4':{const k=i%4,C=[[.25,.72],[.72,.76],[.28,.26],[.74,.3]];A(C[k][0]+gauss()*.075,C[k][1]+gauss()*.075,k);break}
+  case'uneq':{const k=i<n*.62?0:i%2?1:2,C=[[.36,.48,.14],[.8,.8,.04],[.82,.2,.04]][k];A(C[0]+gauss()*C[2],C[1]+gauss()*C[2],k);break}
+  case'moons':{const a=t*Math.PI,x=c?1-Math.cos(a):Math.cos(a),y=c?.5-Math.sin(a):Math.sin(a);A(.1+(x+1)/3*.8+gauss()*.035,.2+(y+.5)/1.5*.6+gauss()*.035,c);break}
+  case'circles':{const a=t*6.2832,r=(c?.14:.34)+gauss()*.03;A(.5+r*Math.cos(a),.5+r*Math.sin(a),c);break}
+  case'xor':{const x=.04+t*.92,y=.04+rnd()*.92;A(x,y,(x>.5)^(y>.5));break}
+  case'spiral':{const r=.04+t*.38,a=t*9.4+c*Math.PI;A(.5+r*Math.cos(a)+gauss()*.014,.5+r*Math.sin(a)+gauss()*.014,c);break}
+  case'cross':{const u=gauss()*.15;A(.5+u+gauss()*.025,.5+(c?-u:u)+gauss()*.025,c);break}
+ }}return P}
+
+/* ---------- vẽ ---------- */
+const X=(x,S)=>x*S,Y=(y,S)=>(1-y)*S;
+function grid(c,S){c.fillStyle='#160c1a';c.fillRect(0,0,S,S);c.strokeStyle='rgba(255,255,255,.05)';c.lineWidth=1;c.beginPath();for(let i=1;i<10;i++){const p=Math.round(i*S/10)+.5;c.moveTo(p,0);c.lineTo(p,S);c.moveTo(0,p);c.lineTo(S,p)}c.stroke()}
+function dots(c,S,P,o={}){for(const p of P){const col=o.col?o.col(p):PAL[p.c]||'#ddd',r=o.r||4.5;c.beginPath();c.arc(X(p.x,S),Y(p.y,S),r,0,6.2832);if(p.test){c.strokeStyle=col;c.lineWidth=2;c.stroke()}else{c.fillStyle=col;c.fill();c.strokeStyle='#1a0f1f';c.lineWidth=1.2;c.stroke()}}}
+const HC=document.createElement('canvas');
+function heat(c,S,fn,g=56,amax=.55,rgb=RGB){HC.width=HC.height=g;const o=HC.getContext('2d'),im=o.createImageData(g,g),d=im.data;
+ for(let j=0;j<g;j++)for(let i=0;i<g;i++){const p=fn((i+.5)/g,1-(j+.5)/g),n=p.length;let r=0,gg=0,b=0,m=0;for(let q=0;q<n;q++){r+=p[q]*rgb[q][0];gg+=p[q]*rgb[q][1];b+=p[q]*rgb[q][2];if(p[q]>m)m=p[q]}const a=.08+(amax-.08)*Math.max(0,(m-1/n)/(1-1/n)),z=(j*g+i)*4;d[z]=r;d[z+1]=gg;d[z+2]=b;d[z+3]=a*255}
+ o.putImageData(im,0,0);c.imageSmoothingEnabled=true;c.drawImage(HC,0,0,S,S)}
+function contour(c,S,fn,g=64,style='#fff',dash=[],w=2){const v=[];for(let j=0;j<=g;j++)for(let i=0;i<=g;i++)v.push(fn(i/g,j/g));const s=S/g,V=(i,j)=>v[j*(g+1)+i];
+ c.strokeStyle=style;c.setLineDash(dash);c.lineWidth=w;c.beginPath();
+ for(let j=0;j<g;j++)for(let i=0;i<g;i++){const a=V(i,j),b=V(i+1,j),d=V(i+1,j+1),e=V(i,j+1),pts=[];
+  const ed=(x1,y1,v1,x2,y2,v2)=>{if((v1>0)!==(v2>0)){const t=v1/(v1-v2);pts.push([(x1+(x2-x1)*t)*s,S-(y1+(y2-y1)*t)*s])}};
+  ed(i,j,a,i+1,j,b);ed(i+1,j,b,i+1,j+1,d);ed(i+1,j+1,d,i,j+1,e);ed(i,j+1,e,i,j,a);
+  for(let q=0;q+1<pts.length;q+=2){c.moveTo(pts[q][0],pts[q][1]);c.lineTo(pts[q+1][0],pts[q+1][1])}}
+ c.stroke();c.setLineDash([])}
+function line(c,S,w,b,col,dash=[]){c.strokeStyle=col;c.lineWidth=2.5;c.setLineDash(dash);c.beginPath();c.moveTo(0,Y(b,S));c.lineTo(S,Y(w+b,S));c.stroke();c.setLineDash([])}
+const txt=(c,s,x,y,col='#cbb9d2',al='left')=>{c.font='600 12.5px Inter,sans-serif';c.fillStyle=col;c.textAlign=al;c.fillText(s,x,y)};
+function arrow(c,x0,y0,x1,y1,col){const a=Math.atan2(y1-y0,x1-x0);c.strokeStyle=c.fillStyle=col;c.lineWidth=3;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-11*Math.cos(a-.4),y1-11*Math.sin(a-.4));c.lineTo(x1-11*Math.cos(a+.4),y1-11*Math.sin(a+.4));c.fill()}
+
+/* ---------- cây phân loại dùng chung ---------- */
+function gini(c,n){if(!n)return 0;let s=1;for(const v of c)s-=(v/n)**2;return s}
+function grow(P,idx,d,o,nc){const n=idx.length,cnt=new Array(nc).fill(0);for(const i of idx)cnt[P[i].c]++;const nd={n,cnt,g:gini(cnt,n),d};
+ if(d>=o.maxD||n<2*o.minLeaf||nd.g<1e-12)return nd;let best=null;const fs=o.mtry?[rnd()<.5?'x':'y']:['x','y'];
+ for(const f of fs){const s=idx.slice().sort((a,b)=>P[a][f]-P[b][f]),L=new Array(nc).fill(0),R=cnt.slice();
+  for(let k=0;k<n-1;k++){const c=P[s[k]].c;L[c]++;R[c]--;const nl=k+1,nr=n-nl;if(nl<o.minLeaf||nr<o.minLeaf)continue;const v1=P[s[k]][f],v2=P[s[k+1]][f];if(v1===v2)continue;const im=(nl*gini(L,nl)+nr*gini(R,nr))/n;if(!best||im<best.im)best={im,f,t:(v1+v2)/2}}}
+ if(!best)return nd;nd.f=best.f;nd.t=best.t;nd.dec=n*(nd.g-best.im);
+ nd.l=grow(P,idx.filter(i=>P[i][best.f]<=best.t),d+1,o,nc);nd.r=grow(P,idx.filter(i=>P[i][best.f]>best.t),d+1,o,nc);return nd}
+const tpred=(nd,p)=>{while(nd.f)nd=p[nd.f]<=nd.t?nd.l:nd.r;return nd.cnt.map(v=>v/nd.n)};
+const leaves=nd=>nd.f?leaves(nd.l)+leaves(nd.r):1,depth=nd=>nd.f?1+Math.max(depth(nd.l),depth(nd.r)):0;
+function splits(c,S,nd,b=[0,1,0,1]){if(!nd.f)return;c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=Math.max(1,3-nd.d*.5);c.beginPath();
+ if(nd.f=='x'){c.moveTo(X(nd.t,S),Y(b[2],S));c.lineTo(X(nd.t,S),Y(b[3],S));c.stroke();splits(c,S,nd.l,[b[0],nd.t,b[2],b[3]]);splits(c,S,nd.r,[nd.t,b[1],b[2],b[3]])}
+ else{c.moveTo(X(b[0],S),Y(nd.t,S));c.lineTo(X(b[1],S),Y(nd.t,S));c.stroke();splits(c,S,nd.l,[b[0],b[1],b[2],nd.t]);splits(c,S,nd.r,[b[0],b[1],nd.t,b[3]])}}
+function rules(nd,ind=''){const nm={x:'x₁',y:'x₂'};if(!nd.f)return `${ind}|--- lớp: ${am(nd.cnt)}  (n=${nd.n}, gini=${f2(nd.g)})\n`;return `${ind}|--- ${nm[nd.f]} <= ${f2(nd.t)}\n`+rules(nd.l,ind+'|   ')+`${ind}|--- ${nm[nd.f]} >  ${f2(nd.t)}\n`+rules(nd.r,ind+'|   ')}
+
+/* ---------- khung chạy ---------- */
+const SIMS=[],def=o=>(SIMS.push(o),o);
+let FIG=null,SIM=null,RAF=0;
+function mkFig(el){const cv=document.createElement('canvas');el.appendChild(cv);const ctx=cv.getContext('2d'),F={};
+ F.render=()=>{const w=el.clientWidth;if(!w||!SIM||!SIM.draw)return;const d=Math.min(2,devicePixelRatio||1),px=Math.round(w*d);if(cv.width!==px){cv.width=cv.height=px}ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,w);SIM.draw(ctx,w);const r=$('#read');if(r&&SIM.read)r.innerHTML=SIM.read()};
+ F.ro=new ResizeObserver(()=>F.render());F.ro.observe(el);
+ cv.addEventListener('pointerdown',e=>{if(!SIM.tap)return;const r=cv.getBoundingClientRect();SIM.tap((e.clientX-r.left)/r.width,1-(e.clientY-r.top)/r.height);F.render()});return F}
+const redraw=()=>FIG&&FIG.render();
+function loop(){RAF=0;const more=SIM&&SIM.tick&&SIM.tick();redraw();if(more)RAF=requestAnimationFrame(loop)}
+const go=()=>{if(!RAF)RAF=requestAnimationFrame(loop)};
+const DS2=[['blobs','Hai cụm'],['moons','Trăng khuyết'],['circles','Vòng tròn'],['xor','XOR']];
+
+/* ================= 1. LINEAR ================= */
+def({id:'linear',sec:'sup',grp:'Học có giám sát · Hồi quy',name:'Linear Regression, Ridge và Lasso',
+idea:'Tìm đường thẳng (siêu phẳng) y = w·x + b sao cho tổng bình phương sai số nhỏ nhất. Ridge (L2) và Lasso (L1) cộng thêm khoản phạt vào hệ số để chống overfitting; Lasso còn có thể đẩy hệ số về đúng 0, tức tự loại bớt đặc trưng.',
+hint:'Chạm vào hình để thêm điểm. Mỗi ô vuông xanh là bình phương sai số của một điểm: mô hình chọn đường thẳng sao cho tổng diện tích các ô nhỏ nhất. Bấm “Thêm ngoại lai” để thấy một điểm xa kéo lệch cả đường.',
+when:'Dự đoán giá trị liên tục khi quan hệ xấp xỉ tuyến tính, cần giải thích ảnh hưởng của từng biến, hoặc làm baseline.',pros:'Nhanh, dễ giải thích.',cons:'Nhạy với ngoại lai, không bắt được quan hệ phi tuyến; đa cộng tuyến làm hệ số kém ổn định (khi đó dùng Ridge).',ex:'Dự đoán tiến triển bệnh, giá nhà, doanh thu, điện năng tiêu thụ từ các biến cảm biến.',
+code:[{t:'Ridge trên bộ dữ liệu diabetes',c:`from sklearn.datasets import load_diabetes
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_absolute_error, r2_score
+
+X, y = load_diabetes(return_X_y=True)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=42)
+model = make_pipeline(StandardScaler(), Ridge(alpha=1.0))
+model.fit(X_tr, y_tr)
+pred = model.predict(X_te)
+print("MAE:", mean_absolute_error(y_te, pred))
+print("R2 :", r2_score(y_te, pred))`}],
+o:{pen:'ols',a:.6,sq:'1'},
+ui:()=>ch('pen','Khoản phạt',[['ols','Không (OLS)'],['ridge','Ridge · L2'],['lasso','Lasso · L1']])+sl('a','Cường độ phạt α',0,2,.05,v=>v.toFixed(2))+ch('sq','Ô bình phương sai số',[['1','Hiện'],['0','Ẩn']])+bts(bt('gd','Chạy gradient descent','pri'),bt('out','Thêm ngoại lai'),bt('undo','Bỏ điểm cuối'),bt('new','Dữ liệu mới')),
+init(){this.k=0;this.gen()},
+gen(){seed(5+this.k++);this.P=[];for(let i=0;i<24;i++){const x=.06+rnd()*.88;this.P.push({x,y:clamp(.18+.55*x+gauss()*.07),c:0})}this.gd=null},
+lam(){const n=this.P.length;return this.o.pen=='ols'?0:this.o.a*n*(this.o.pen=='ridge'?.08:.05)},
+fit(){const P=this.P,n=P.length;if(n<2){const y=n?P[0].y:.5;return{w:0,b:y,w0:0,b0:y}}let xm=0,ym=0;for(const p of P){xm+=p.x;ym+=p.y}xm/=n;ym/=n;let sxx=0,sxy=0;for(const p of P){sxx+=(p.x-xm)**2;sxy+=(p.x-xm)*(p.y-ym)}sxx=sxx||1e-9;
+ const l=this.lam(),w0=sxy/sxx,pen=this.o.pen,w=pen=='ridge'?sxy/(sxx+l):pen=='lasso'?Math.sign(sxy)*Math.max(Math.abs(sxy)-l,0)/sxx:w0;return{w,b:ym-w*xm,w0,b0:ym-w0*xm}},
+change(){this.gd=null},
+act(a){if(a=='gd'){this.gd={w:0,b:0,it:0};go()}else if(a=='out'){this.P.push({x:.93,y:.06,c:0});this.gd=null}else if(a=='undo'){this.P.pop();this.gd=null}else this.gen()},
+tap(x,y){this.P.push({x,y,c:0});this.gd=null},
+tick(){const g=this.gd;if(!g||g.done)return false;const P=this.P,n=P.length,l=this.lam(),pen=this.o.pen;let gw=0,gb=0;for(const p of P){const r=g.w*p.x+g.b-p.y;gw+=r*p.x;gb+=r}if(pen=='ridge')gw+=l*g.w;if(pen=='lasso')gw+=l*Math.sign(g.w);g.w-=.6*gw/n;g.b-=.6*gb/n;g.it++;const t=this.fit();if(Math.abs(g.w-t.w)+Math.abs(g.b-t.b)<2e-3||g.it>=500)g.done=1;return !g.done},
+draw(c,S){grid(c,S);const m=this.gd||this.fit(),t=this.fit();
+ for(const p of this.P){const pr=m.w*p.x+m.b,r=pr-p.y,px=X(p.x,S),py=Y(p.y,S),s=Math.abs(r)*S;
+  if(this.o.sq=='1'){const x0=p.x>.5?px-s:px,y0=Math.min(py,Y(pr,S));c.fillStyle='rgba(124,198,255,.12)';c.fillRect(x0,y0,s,s);c.strokeStyle='rgba(124,198,255,.5)';c.lineWidth=1;c.strokeRect(x0+.5,y0+.5,s,s)}
+  c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1;c.beginPath();c.moveTo(px,py);c.lineTo(px,Y(pr,S));c.stroke()}
+ if(this.o.pen!='ols'&&this.o.a>0)line(c,S,t.w0,t.b0,'#8f7aa8',[7,6]);
+ line(c,S,m.w,m.b,'#fff');dots(c,S,this.P)},
+read(){const m=this.gd||this.fit(),t=this.fit(),P=this.P,n=P.length,ym=P.reduce((s,p)=>s+p.y,0)/(n||1);let ss=0,st=0;for(const p of P){ss+=(m.w*p.x+m.b-p.y)**2;st+=(p.y-ym)**2}
+ let note='';if(this.o.pen=='lasso'&&this.o.a>0)note=t.w==0?'<p class="note warn">Lasso đã đẩy hệ số w về đúng 0: đặc trưng x bị loại khỏi mô hình.</p>':`<p class="note">Lasso co hệ số từ ${f2(t.w0)} xuống ${f2(t.w)}; tăng α thêm để thấy nó về 0.</p>`;
+ else if(this.o.pen=='ridge'&&this.o.a>0)note=`<p class="note">Ridge co hệ số từ ${f2(t.w0)} xuống ${f2(t.w)} nhưng không bao giờ về đúng 0. Đường tím đứt là OLS gốc.</p>`;
+ return kv([['Mô hình',`y = ${f2(m.w)}·x ${m.b<0?'−':'+'} ${f2(Math.abs(m.b))}`],['MSE',f2(ss/(n||1),4)],['R²',st?f2(1-ss/st,3):'—'],['Gradient descent',this.gd?`vòng ${this.gd.it}${this.gd.done?' · đã hội tụ':''}`:'chưa chạy'],['Số điểm',n]])+note}});
+
+/* ================= 2. LOGISTIC ================= */
+def({id:'logistic',sec:'sup',grp:'Học có giám sát · Phân loại',name:'Logistic Regression',
+idea:'Tính tổ hợp tuyến tính z = w·x + b rồi đưa qua hàm sigmoid σ(z) = 1 / (1 + e^−z) để được xác suất thuộc lớp dương. Dù tên là “regression”, đây là thuật toán phân loại; biên quyết định là nơi xác suất bằng 0,5.',
+hint:'Màu nền là xác suất dự đoán, đường trắng là biên p = 0,5, điểm rỗng là tập kiểm tra. Chọn “Vòng tròn” hoặc “XOR” để thấy biên tuyến tính bất lực, rồi bật đặc trưng tương tác x₁², x₂², x₁x₂.',
+when:'Phân loại nhị phân/đa lớp, cần xác suất đã hiệu chỉnh và giải thích (odds ratio); baseline cho mọi bài toán phân loại; chấm điểm tín dụng.',pros:'Nhanh, ổn định, giải thích tốt.',cons:'Biên quyết định tuyến tính; cần tạo đặc trưng tương tác thủ công.',ex:'Chẩn đoán u lành/ác tính, dự đoán khách hàng rời bỏ, chấm điểm rủi ro tín dụng.',
+code:[{t:'Logistic trên bộ dữ liệu ung thư vú',c:`from sklearn.datasets import load_breast_cancer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import classification_report, roc_auc_score
+
+X, y = load_breast_cancer(return_X_y=True)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, C=1.0))
+clf.fit(X_tr, y_tr)
+print(classification_report(y_te, clf.predict(X_te)))
+print("ROC-AUC:", roc_auc_score(y_te, clf.predict_proba(X_te)[:, 1]))`}],
+o:{ds:'blobs',C:'1',poly:'0',tap:'0'},
+ui:()=>ch('ds','Dữ liệu',DS2)+ch('C','C (càng nhỏ phạt L2 càng mạnh)',[['0.01','0,01'],['0.1','0,1'],['1','1'],['100','100']])+ch('poly','Đặc trưng đầu vào',[['0','x₁, x₂'],['1','thêm x₁², x₂², x₁x₂']])+tapUI(2)+bts(bt('re','Huấn luyện lại từ đầu','pri')),
+init(){this.P=split(data(this.o.ds,140,7));this.reset()},
+f(x,y){const a=(x-.5)*4,b=(y-.5)*4;return this.o.poly=='1'?[a,b,a*a,b*b,a*b]:[a,b]},
+reset(){this.w=this.f(0,0).map(()=>0);this.b=0;this.it=0;this.lim=1500;go()},
+p(x,y){const f=this.f(x,y);let z=this.b;for(let i=0;i<f.length;i++)z+=this.w[i]*f[i];return sig(z)},
+tick(){if(this.it>=this.lim)return false;const T=this.P.filter(p=>!p.test),n=T.length,l=1/(+this.o.C*n);for(let s=0;s<12;s++){const g=this.w.map(()=>0);let gb=0;for(const p of T){const f=this.f(p.x,p.y),e=this.p(p.x,p.y)-p.c;for(let i=0;i<f.length;i++)g[i]+=e*f[i];gb+=e}for(let i=0;i<g.length;i++)this.w[i]-=.5*(g[i]/n+l*this.w[i]);this.b-=.5*gb/n;this.it++}return true},
+change(id){if(id=='ds')this.init();else if(id=='poly')this.reset();else if(id=='C'){this.lim=this.it+800;go()}},
+act(){this.reset()},
+tap(x,y){addTap(this,x,y);this.lim=this.it+600;go()},
+draw(c,S){grid(c,S);heat(c,S,(x,y)=>{const p=this.p(x,y);return[1-p,p]});contour(c,S,(x,y)=>this.p(x,y)-.5);dots(c,S,this.P)},
+read(){const pr=p=>this.p(p.x,p.y)>=.5?1:0,T=this.P.filter(p=>!p.test);let ll=0;for(const p of T){const q=this.p(p.x,p.y);ll-=p.c?Math.log(q+1e-9):Math.log(1-q+1e-9)}
+ const nm=['x₁','x₂','x₁²','x₂²','x₁x₂'],eq='z = '+this.w.map((w,i)=>`${i?(w<0?' − ':' + '):(w<0?'−':'')}${f2(Math.abs(w),1)}${nm[i]}`).join('')+` ${this.b<0?'−':'+'} ${f2(Math.abs(this.b),1)}`;
+ const tr=acc(this.P,pr,false),warn=this.o.poly=='0'&&tr<.8?'<p class="note warn">Một đường thẳng không thể tách dữ liệu này. Bật “thêm x₁², x₂², x₁x₂”: mô hình vẫn tuyến tính theo đặc trưng mới, nhưng biên trên hình đã cong.</p>':'';
+ return kv([['Vòng lặp gradient descent',this.it],['Log-loss (train)',f2(ll/(T.length||1),3)],['Độ chính xác train',pct(tr)],['Độ chính xác test',pct(acc(this.P,pr,true))]])+`<p class="note"><b>${eq}</b><br>p = σ(z). Đổi C sang 0,01 để thấy phạt mạnh kéo các hệ số về gần 0 và nền nhạt đi (xác suất bớt tự tin).</p>`+warn}});
+
+/* ================= 3. KNN ================= */
+def({id:'knn',sec:'sup',grp:'Học có giám sát · Phân loại',name:'K-Nearest Neighbors (KNN)',
+idea:'Không có bước huấn luyện thực sự: điểm mới được gán nhãn theo đa số phiếu của k điểm gần nhất trong tập huấn luyện (với hồi quy thì lấy trung bình giá trị của k điểm đó).',
+hint:'Chạm để đặt điểm hỏi và xem k láng giềng bỏ phiếu. k nhỏ cho biên lởm chởm (học thuộc nhiễu), k lớn cho biên mượt (có thể quá đơn giản). Chọn “Trục x giãn ×5” để thấy vì sao phải chuẩn hóa thang đo.',
+when:'Dữ liệu nhỏ, ít chiều, cần baseline trực quan; hệ gợi ý đơn giản dựa trên độ tương tự.',pros:'Không cần huấn luyện, dễ hiểu.',cons:'Dự đoán chậm khi dữ liệu lớn; rất nhạy với thang đo và số chiều cao (bắt buộc chuẩn hóa).',ex:'Phân loại loài hoa, gợi ý sản phẩm tương tự, định vị trong nhà bằng cường độ tín hiệu Wi-Fi.',
+code:[{t:'Chọn k bằng GridSearchCV trên bộ Iris',c:`from sklearn.datasets import load_iris
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.model_selection import cross_val_score, GridSearchCV
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X, y = load_iris(return_X_y=True)
+pipe = make_pipeline(StandardScaler(), KNeighborsClassifier())
+grid = GridSearchCV(pipe, {"kneighborsclassifier__n_neighbors": [3, 5, 7, 11]}, cv=5)
+grid.fit(X, y)
+print("k tốt nhất:", grid.best_params_, "| Accuracy CV:", grid.best_score_)`}],
+o:{ds:'blobs3',k:5,sc:'1',tap:'q'},
+ui:()=>ch('ds','Dữ liệu',[['blobs3','Ba cụm'],['moons','Trăng khuyết'],['xor','XOR']])+sl('k','Số láng giềng k',1,25,1)+ch('sc','Thang đo',[['1','Đã chuẩn hóa'],['5','Trục x giãn ×5']])+tapUI(3,1),
+init(){this.P=data(this.o.ds,120,11);this.q={x:.52,y:.5}},
+nn(x,y,skip){const sx=+this.o.sc,D=[];for(const p of this.P)if(p!==skip)D.push([((p.x-x)*sx)**2+(p.y-y)**2,p]);D.sort((a,b)=>a[0]-b[0]);return D.slice(0,Math.min(this.o.k,D.length))},
+votes(x,y,skip){const v=new Array(nC(this.P)).fill(0),N=this.nn(x,y,skip);for(const[,p]of N)v[p.c]++;return{v,N}},
+pr(x,y,skip){const{v,N}=this.votes(x,y,skip);return v.map(t=>t/(N.length||1))},
+change(id){if(id=='ds')this.init()},
+tap(x,y){if(this.o.tap=='q')this.q={x,y};else addTap(this,x,y)},
+draw(c,S){grid(c,S);heat(c,S,(x,y)=>this.pr(x,y),52);const q=this.q;let N=[];
+ if(q){N=this.nn(q.x,q.y);const sx=+this.o.sc,r=Math.sqrt(N.length?N[N.length-1][0]:0);c.strokeStyle='rgba(255,255,255,.7)';c.setLineDash([5,5]);c.lineWidth=1.5;c.beginPath();c.ellipse(X(q.x,S),Y(q.y,S),r/sx*S,r*S,0,0,6.2832);c.stroke();c.setLineDash([]);
+  c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1.2;c.beginPath();for(const[,p]of N){c.moveTo(X(q.x,S),Y(q.y,S));c.lineTo(X(p.x,S),Y(p.y,S))}c.stroke()}
+ dots(c,S,this.P);c.strokeStyle='#fff';c.lineWidth=2;for(const[,p]of N){c.beginPath();c.arc(X(p.x,S),Y(p.y,S),7.5,0,6.2832);c.stroke()}
+ if(q){const k=am(this.pr(q.x,q.y));c.beginPath();c.arc(X(q.x,S),Y(q.y,S),8,0,6.2832);c.fillStyle=PAL[k];c.fill();c.strokeStyle='#fff';c.lineWidth=3;c.stroke()}},
+read(){const q=this.q;let lo=0;for(const p of this.P)if(am(this.pr(p.x,p.y,p))===p.c)lo++;const rows=[['k',this.o.k]];
+ if(q){const{v}=this.votes(q.x,q.y);rows.push(['Phiếu bầu tại điểm hỏi',v.map((t,i)=>t?`<i class="dot" style="--c:${PAL[i]}"></i>${t}`:'').join(' &nbsp;')],['Dự đoán',`lớp ${am(v)}`])}
+ rows.push(['Độ chính xác leave-one-out',pct(lo/this.P.length)]);
+ return kv(rows)+(this.o.sc=='5'?'<p class="note warn">Trục x bị giãn ×5 nên khoảng cách gần như chỉ còn phụ thuộc x: vùng láng giềng thành elip dẹt, biên thành các dải dọc. Đây là lý do KNN luôn đi kèm StandardScaler.</p>':'<p class="note">Kéo k từ 1 đến 25 và nhìn độ chính xác leave-one-out: GridSearchCV trong code làm đúng việc thử từng k như vậy.</p>')}});
+
+/* ================= 4. NAIVE BAYES ================= */
+const CORP=[["khuyến mãi lớn nhận quà miễn phí ngay",1],["trúng thưởng 100 triệu bấm vào link",1],["họp nhóm lúc 9 giờ sáng mai",0],["gửi anh báo cáo tuần này nhé",0],["miễn phí vận chuyển giảm giá sốc",1],["lịch giảng dạy tuần tới đã cập nhật",0]];
+const tok=s=>s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const SPAM=(()=>{const cnt=[{},{}],tot=[0,0],V=new Set();for(const[s,y]of CORP)for(const w of tok(s)){cnt[y][w]=(cnt[y][w]||0)+1;tot[y]++;V.add(w)}return{V,lp:(w,y)=>Math.log(((cnt[y][w]||0)+1)/(tot[y]+V.size))}})();
+def({id:'naive-bayes',sec:'sup',grp:'Học có giám sát · Phân loại',name:'Naive Bayes',
+idea:'Áp dụng định lý Bayes: P(lớp | x) tỷ lệ với P(lớp) · ∏ P(xᵢ | lớp), với giả định “ngây thơ” rằng các đặc trưng độc lập có điều kiện theo lớp. Biến thể: GaussianNB (số liên tục), MultinomialNB (đếm từ), BernoulliNB (nhị phân).',
+hint:'Hình là GaussianNB: mỗi lớp được mô tả bằng một hình elip song song với trục, vì giả định độc lập không cho elip nghiêng. Chọn “Tương quan chéo” để thấy khi giả định sai thì mô hình gần như đoán mò. Bên cạnh là bộ lọc thư rác dùng đúng 6 tin nhắn trong tài liệu.',
+when:'Phân loại văn bản (spam, cảm xúc, chủ đề); dữ liệu rất ít hoặc chiều rất cao; cần mô hình cực nhanh và baseline.',pros:'Huấn luyện tức thì, hoạt động tốt với ít dữ liệu.',cons:'Giả định độc lập thường sai nên xác suất kém tin cậy.',ex:'Lọc thư rác, phân loại phản hồi khách hàng.',
+code:[{t:'Lọc thư rác với TF-IDF + MultinomialNB',c:`from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.pipeline import make_pipeline
+
+texts = ["khuyến mãi lớn nhận quà miễn phí ngay", "trúng thưởng 100 triệu bấm vào link",
+         "họp nhóm lúc 9 giờ sáng mai", "gửi anh báo cáo tuần này nhé",
+         "miễn phí vận chuyển giảm giá sốc", "lịch giảng dạy tuần tới đã cập nhật"]
+labels = [1, 1, 0, 0, 1, 0]  # 1 = spam
+model = make_pipeline(TfidfVectorizer(), MultinomialNB())
+model.fit(texts, labels)
+print(model.predict(["nhận quà miễn phí hôm nay", "nhắc họp bộ môn chiều nay"]))`}],
+o:{ds:'blobs',tap:'0'},
+ui:()=>ch('ds','Dữ liệu (GaussianNB)',[['blobs','Hai cụm'],['blobs3','Ba cụm'],['cross','Tương quan chéo']])+tapUI(3),
+extra:()=>`<div class="spam"><h3>Lọc thư rác (MultinomialNB)</h3><label class="sl"><span>Gõ một tin nhắn tiếng Việt</span><input type="text" id="nbt" value="nhận quà miễn phí hôm nay" autocomplete="off"></label>
+<div class="bts">${['nhận quà miễn phí hôm nay','nhắc họp bộ môn chiều nay','giảm giá báo cáo tuần này'].map(s=>`<button type="button" class="bt" data-s="${s}">${s}</button>`).join('')}</div><div id="nbo"></div>
+<details><summary>6 tin nhắn huấn luyện</summary><ul>${CORP.map(([s,y])=>`<li>${s} — <b style="color:${y?PAL[0]:PAL[1]}">${y?'spam':'thường'}</b></li>`).join('')}</ul></details></div>`,
+mount(v){const i=$('#nbt',v),r=()=>{const W=tok(i.value);let L0=Math.log(.5),L1=Math.log(.5);const chips=W.map(w=>{if(!SPAM.V.has(w))return `<span style="opacity:.55">${esc(w)} · bỏ qua</span>`;const a=SPAM.lp(w,1),b=SPAM.lp(w,0);L1+=a;L0+=b;const d=a-b;return `<span style="color:${d>0?PAL[0]:PAL[1]}">${esc(w)} ${d>0?'+':'−'}${f2(Math.abs(d),1)}</span>`});const p=1/(1+Math.exp(L0-L1));
+ $('#nbo',v).innerHTML=`<p class="big" style="color:${p>=.5?PAL[0]:PAL[1]}">${p>=.5?'Spam':'Thư thường'} · P(spam) = ${pct(p)}</p><div class="bar" style="margin:8px 0 10px"><i style="width:${p*100}%"></i></div><div class="words">${chips.join('')||'<span>Chưa có từ nào</span>'}</div><p class="note" style="color:var(--mut)">Mỗi từ có trong từ điển góp log P(từ | spam) − log P(từ | thường), làm trơn Laplace +1. Từ chưa gặp khi huấn luyện bị bỏ qua, giống TfidfVectorizer. Mô phỏng dùng số đếm từ thay cho TF-IDF nên xác suất có thể lệch chút so với sklearn.</p>`};
+ i.oninput=r;for(const b of $$('[data-s]',v))b.onclick=()=>{i.value=b.dataset.s;r()};r()},
+init(){this.P=split(data(this.o.ds,150,13));this.fit()},
+fit(){const nc=nC(this.P),T=this.P.filter(p=>!p.test);this.m=[];for(let c=0;c<nc;c++){const Q=T.filter(p=>p.c==c),n=Q.length||1,mx=Q.reduce((s,p)=>s+p.x,0)/n,my=Q.reduce((s,p)=>s+p.y,0)/n;this.m.push({n:Q.length,pr:Q.length/T.length,mx,my,vx:Q.reduce((s,p)=>s+(p.x-mx)**2,0)/n+1e-3,vy:Q.reduce((s,p)=>s+(p.y-my)**2,0)/n+1e-3})}},
+post(x,y){const L=this.m.map(m=>m.n?Math.log(m.pr)-(x-m.mx)**2/(2*m.vx)-.5*Math.log(m.vx)-(y-m.my)**2/(2*m.vy)-.5*Math.log(m.vy):-1e9),mx=Math.max(...L),e=L.map(v=>Math.exp(v-mx)),s=e.reduce((a,b)=>a+b);return e.map(v=>v/s)},
+change(id){if(id=='ds')this.init()},
+tap(x,y){addTap(this,x,y);this.fit()},
+draw(c,S){grid(c,S);heat(c,S,(x,y)=>this.post(x,y));this.m.forEach((m,k)=>{if(!m.n)return;for(const z of[1,2]){c.strokeStyle=PAL[k];c.lineWidth=z==1?2:1.2;c.setLineDash(z==1?[]:[5,5]);c.beginPath();c.ellipse(X(m.mx,S),Y(m.my,S),Math.sqrt(m.vx)*S*z,Math.sqrt(m.vy)*S*z,0,0,6.2832);c.stroke()}});c.setLineDash([]);dots(c,S,this.P)},
+read(){const pr=p=>am(this.post(p.x,p.y));return kv(this.m.map((m,k)=>[`<i class="dot" style="--c:${PAL[k]}"></i>Lớp ${k}`,`P=${f2(m.pr)} · μ=(${f2(m.mx)}, ${f2(m.my)}) · σ=(${f2(Math.sqrt(m.vx))}, ${f2(Math.sqrt(m.vy))})`]).concat([['Độ chính xác train / test',`${pct(acc(this.P,pr,false))} / ${pct(acc(this.P,pr,true))}`]]))+
+ (this.o.ds=='cross'?'<p class="note warn">Hai lớp có cùng trung bình và cùng độ trải theo từng trục; chúng chỉ khác nhau ở hướng tương quan, đúng thứ mà giả định độc lập bỏ qua.</p>':'<p class="note">Huấn luyện chỉ là đếm: tỷ lệ mỗi lớp, trung bình và phương sai từng trục. Vì thế Naive Bayes “huấn luyện tức thì”.</p>')}});
+
+/* ================= 5. SVM ================= */
+def({id:'svm',sec:'sup',grp:'Học có giám sát · Phân loại',name:'Support Vector Machine (SVM)',
+idea:'Tìm siêu phẳng phân tách hai lớp với lề (margin) lớn nhất; chỉ những điểm nằm trên hoặc trong lề, gọi là vectơ hỗ trợ, quyết định biên. Với kernel (RBF, polynomial), SVM ngầm ánh xạ dữ liệu lên không gian cao hơn để tách các lớp phi tuyến.',
+hint:'Đường trắng liền là biên, hai đường đứt là mép lề, vòng trắng đánh dấu vectơ hỗ trợ. C nhỏ: lề rộng, chấp nhận vài điểm sai. C lớn: lề hẹp, cố phân đúng mọi điểm. Với RBF, gamma lớn làm biên uốn sát từng điểm.',
+when:'Dữ liệu nhỏ đến vừa (vài nghìn đến vài chục nghìn mẫu), nhiều đặc trưng, biên phân lớp rõ nhưng phức tạp (sinh học, văn bản, nhận dạng tín hiệu).',pros:'Mạnh với dữ liệu chiều cao; chống overfitting tốt khi chọn C hợp lý.',cons:'Chậm trên dữ liệu lớn, bắt buộc chuẩn hóa, khó giải thích, cần tinh chỉnh C và gamma.',ex:'Phân loại ung thư từ biểu hiện gen, nhận dạng chữ viết tay, phân loại tín hiệu cảm biến.',
+code:[{t:'SVM kernel RBF, tinh chỉnh C và gamma',c:`from sklearn.datasets import load_breast_cancer
+from sklearn.svm import SVC
+from sklearn.model_selection import train_test_split, GridSearchCV
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X, y = load_breast_cancer(return_X_y=True)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+pipe = make_pipeline(StandardScaler(), SVC(kernel="rbf"))
+params = {"svc__C": [0.1, 1, 10], "svc__gamma": ["scale", 0.01, 0.1]}
+grid = GridSearchCV(pipe, params, cv=5).fit(X_tr, y_tr)
+print(grid.best_params_, "| Test accuracy:", grid.score(X_te, y_te))`}],
+o:{ds:'blobs',ker:'rbf',C:'1',g:15,tap:'0'},
+ui:()=>ch('ds','Dữ liệu',[['blobs','Hai cụm'],['moons','Trăng khuyết'],['circles','Vòng tròn']])+ch('ker','Kernel',[['lin','Tuyến tính'],['rbf','RBF']])+ch('C','C',[['0.1','0,1'],['1','1'],['10','10'],['100','100']])+sl('g','gamma (chỉ dùng với RBF)',1,80,1)+tapUI(2),
+init(){this.P=split(data(this.o.ds,110,21));this.train()},
+kf(){const g=this.o.g;return this.o.ker=='lin'?(p,q)=>16*((p.x-.5)*(q.x-.5)+(p.y-.5)*(q.y-.5)):(p,q)=>Math.exp(-g*((p.x-q.x)**2+(p.y-q.y)**2))},
+train(){const P=this.P.filter(p=>!p.test&&p.c<2),n=P.length,y=P.map(p=>p.c?1:-1),C=+this.o.C,k=this.kf(),K=P.map(p=>P.map(q=>k(p,q))),a=new Float64Array(n);let b=0,pass=0,it=0;seed(3);
+ const f=i=>{let s=b;for(let t=0;t<n;t++)if(a[t])s+=a[t]*y[t]*K[t][i];return s};
+ while(pass<5&&it<250){let chg=0;for(let i=0;i<n;i++){const Ei=f(i)-y[i];if((y[i]*Ei<-1e-3&&a[i]<C)||(y[i]*Ei>1e-3&&a[i]>0)){let j=Math.floor(rnd()*(n-1));if(j>=i)j++;const Ej=f(j)-y[j],ai=a[i],aj=a[j];let L,H;
+  if(y[i]!=y[j]){L=Math.max(0,aj-ai);H=Math.min(C,C+aj-ai)}else{L=Math.max(0,ai+aj-C);H=Math.min(C,ai+aj)}if(L>=H)continue;const eta=2*K[i][j]-K[i][i]-K[j][j];if(eta>=0)continue;
+  let nj=Math.min(H,Math.max(L,aj-y[j]*(Ei-Ej)/eta));if(Math.abs(nj-aj)<1e-5)continue;const ni=ai+y[i]*y[j]*(aj-nj);a[i]=ni;a[j]=nj;
+  const b1=b-Ei-y[i]*(ni-ai)*K[i][i]-y[j]*(nj-aj)*K[i][j],b2=b-Ej-y[i]*(ni-ai)*K[i][j]-y[j]*(nj-aj)*K[j][j];b=(ni>0&&ni<C)?b1:(nj>0&&nj<C)?b2:(b1+b2)/2;chg++}}pass=chg?0:pass+1;it++}
+ this.m={P,y,a,b,k}},
+dec(x,y){const m=this.m,q={x,y};let s=m.b;for(let t=0;t<m.P.length;t++)if(m.a[t]>1e-8)s+=m.a[t]*m.y[t]*m.k(m.P[t],q);return s},
+change(id){if(id=='ds')this.init();else if(id!='tap')this.train()},
+tap(x,y){if(+this.o.tap<2){addTap(this,x,y);this.train()}},
+draw(c,S){grid(c,S);const f=(x,y)=>this.dec(x,y);heat(c,S,(x,y)=>{const p=sig(2*f(x,y));return[1-p,p]},50);contour(c,S,f,56);contour(c,S,(x,y)=>f(x,y)-1,56,'rgba(255,255,255,.55)',[5,5],1.5);contour(c,S,(x,y)=>f(x,y)+1,56,'rgba(255,255,255,.55)',[5,5],1.5);
+ dots(c,S,this.P);const m=this.m;c.strokeStyle='#fff';c.lineWidth=2;m.P.forEach((p,t)=>{if(m.a[t]>1e-6){c.beginPath();c.arc(X(p.x,S),Y(p.y,S),8,0,6.2832);c.stroke()}})},
+read(){const m=this.m,nsv=[...m.a].filter(v=>v>1e-6).length,pr=p=>this.dec(p.x,p.y)>=0?1:0;const rows=[['Vectơ hỗ trợ',`${nsv} / ${m.P.length} điểm huấn luyện`],['Độ chính xác train',pct(acc(this.P,pr,false))],['Độ chính xác test',pct(acc(this.P,pr,true))]];
+ if(this.o.ker=='lin'){let w0=0,w1=0;m.P.forEach((p,t)=>{w0+=m.a[t]*m.y[t]*4*(p.x-.5);w1+=m.a[t]*m.y[t]*4*(p.y-.5)});const nw=Math.hypot(w0,w1);if(nw>0)rows.push(['Bề rộng lề',`${pct(2/(4*nw))} bề ngang hình`])}
+ return kv(rows)+`<p class="note">${+this.o.C<=.1?'C nhỏ: lề rộng, nhiều vectơ hỗ trợ, chấp nhận vài điểm nằm sai phía.':+this.o.C>=100?'C lớn: phạt rất nặng mọi điểm sai, lề co hẹp; dễ overfitting nếu dữ liệu có nhiễu.':'Chỉ các điểm có vòng trắng ảnh hưởng tới biên; xóa các điểm khác thì biên không đổi.'}${this.o.ker=='rbf'&&this.o.g>40?' Gamma lớn: mỗi điểm chỉ ảnh hưởng một vùng rất nhỏ, biên uốn quanh từng điểm.':''}</p>`}});
+
+/* ================= 6. DECISION TREE ================= */
+def({id:'tree',sec:'sup',grp:'Học có giám sát · Phân loại',name:'Decision Tree (cây quyết định)',
+idea:'Chia dữ liệu liên tiếp bằng các câu hỏi dạng “đặc trưng ≤ ngưỡng?”, mỗi lần chọn câu hỏi làm các nhánh con thuần nhất nhất (độ bẩn Gini hoặc Entropy thấp nhất). Kết quả là một bộ luật if-then.',
+hint:'Mỗi đường trắng là một lần chia, mỗi ô màu là một lá. Bấm “Lớn dần từng tầng” để xem cây mọc. Tăng max_depth và theo dõi độ chính xác trên tập kiểm tra (điểm rỗng): đến một mức nào đó cây bắt đầu học thuộc nhiễu.',
+when:'Cần luật if-then dễ trình bày cho người không chuyên, dữ liệu hỗn hợp số và phân loại, không muốn chuẩn hóa dữ liệu.',pros:'Trực quan, không cần chuẩn hóa.',cons:'Rất dễ overfitting (cần giới hạn max_depth, min_samples_leaf); kém ổn định khi dữ liệu thay đổi nhẹ.',ex:'Quy tắc duyệt khoản vay, chẩn đoán lỗi thiết bị theo ngưỡng cảm biến.',
+code:[{t:'Cây độ sâu 3 trên bộ Iris, in luật',c:`from sklearn.datasets import load_iris
+from sklearn.tree import DecisionTreeClassifier, export_text
+from sklearn.model_selection import train_test_split
+
+iris = load_iris()
+X_tr, X_te, y_tr, y_te = train_test_split(iris.data, iris.target, test_size=0.2, random_state=42)
+tree = DecisionTreeClassifier(max_depth=3, random_state=42).fit(X_tr, y_tr)
+print("Accuracy:", tree.score(X_te, y_te))
+print(export_text(tree, feature_names=iris.feature_names))`}],
+o:{ds:'blobs3',d:3,leaf:1,tap:'0'},
+ui:()=>ch('ds','Dữ liệu',[['blobs3','Ba cụm'],['moons','Trăng khuyết'],['xor','XOR']])+sl('d','max_depth',1,10,1)+sl('leaf','min_samples_leaf',1,15,1)+tapUI(3)+bts(bt('grow','Lớn dần từng tầng','pri')),
+init(){this.P=split(data(this.o.ds,160,31));this.cur=null;this.build()},
+build(){const T=this.P.filter(p=>!p.test);this.tree=grow(T,T.map((_,i)=>i),0,{maxD:this.cur??this.o.d,minLeaf:this.o.leaf},nC(this.P))},
+change(id){if(id=='ds')this.init();else if(id!='tap'){this.cur=null;this.build()}},
+act(){this.cur=0;this.fr=0;this.build();go()},
+tick(){if(this.cur==null)return false;if(++this.fr%45)return true;if(this.cur>=this.o.d){this.cur=null;this.build();return false}this.cur++;this.build();return true},
+tap(x,y){addTap(this,x,y);this.build()},
+draw(c,S){grid(c,S);heat(c,S,(x,y)=>tpred(this.tree,{x,y}),80,.5);splits(c,S,this.tree);dots(c,S,this.P)},
+read(){const pr=p=>am(tpred(this.tree,p)),tr=acc(this.P,pr,false),te=acc(this.P,pr,true);
+ return kv([['Độ sâu hiện tại',depth(this.tree)+(this.cur!=null?' (đang mọc)':'')],['Số lá',leaves(this.tree)],['Độ chính xác train',pct(tr)],['Độ chính xác test',pct(te)]])+(tr-te>.08?'<p class="note warn">Train cao hơn test rõ rệt: cây đang học thuộc dữ liệu huấn luyện. Giảm max_depth hoặc tăng min_samples_leaf.</p>':'')+`<pre class="rules">${rules(this.tree)}</pre>`}});
+
+/* ================= 7. RANDOM FOREST ================= */
+def({id:'forest',sec:'sup',grp:'Học có giám sát · Ensemble kiểu bagging',name:'Random Forest',
+idea:'Huấn luyện nhiều cây, mỗi cây trên một mẫu bootstrap (rút có hoàn lại) và chỉ xét một tập đặc trưng ngẫu nhiên ở mỗi lần chia, rồi lấy bỏ phiếu hoặc trung bình. Các cây sai theo những cách khác nhau nên sai số triệt tiêu bớt: phương sai giảm so với một cây đơn.',
+hint:'Dữ liệu có khoảng 8% nhãn huấn luyện bị làm nhiễu cố ý. Chọn “Một cây” và kéo “Cây thứ” để xem từng cây: điểm to là điểm được rút nhiều lần, điểm mờ là điểm cây đó không thấy. Quay về “Cả rừng” để thấy biên mượt và ổn định hơn.',
+when:'Dữ liệu bảng, hỗn hợp kiểu dữ liệu, có phi tuyến và tương tác; cần mô hình mạnh ngay từ đầu với ít tinh chỉnh; cần xếp hạng độ quan trọng đặc trưng.',pros:'Ổn định, ít overfitting, ít cần chuẩn hóa.',cons:'Mô hình nặng, khó giải thích từng dự đoán, thường kém boosting một chút ở độ chính xác tối đa.',ex:'Dự đoán hỏng hóc thiết bị IoT, phân loại giao dịch gian lận, chọn đặc trưng.',
+code:[{t:'Random Forest và độ quan trọng đặc trưng',c:`from sklearn.datasets import load_breast_cancer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+import pandas as pd
+
+data = load_breast_cancer()
+X_tr, X_te, y_tr, y_te = train_test_split(data.data, data.target, test_size=0.2,
+                                          stratify=data.target, random_state=42)
+rf = RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=42).fit(X_tr, y_tr)
+print("Accuracy:", rf.score(X_te, y_te))
+imp = pd.Series(rf.feature_importances_, index=data.feature_names).sort_values(ascending=False)
+print(imp.head(5))`}],
+o:{ds:'moons',nt:25,d:8,mf:'1',view:'all',ti:1},
+ui:()=>ch('ds','Dữ liệu',[['moons','Trăng khuyết'],['blobs3','Ba cụm'],['xor','XOR']])+sl('nt','Số cây (n_estimators)',1,60,1)+sl('d','max_depth',1,12,1)+ch('mf','max_features',[['1','1 đặc trưng ngẫu nhiên mỗi lần chia'],['2','Cả 2 đặc trưng']])+ch('view','Xem',[['all','Cả rừng bỏ phiếu'],['one','Một cây']])+sl('ti','Cây thứ',1,60,1),
+init(){this.P=split(data(this.o.ds,180,41));const nc=nC(this.P);for(const p of this.P)if(!p.test&&rnd()<.08)p.c=(p.c+1)%nc;this.build()},
+build(){seed(17);const T=this.P.filter(p=>!p.test),nc=nC(this.P),n=T.length;this.T=T;this.F=[];for(let t=0;t<this.o.nt;t++){const bi=[];for(let i=0;i<n;i++)bi.push(Math.floor(rnd()*n));this.F.push({bi,tree:grow(T,bi,0,{maxD:this.o.d,minLeaf:1,mtry:this.o.mf=='1'},nc)})}
+ this.o.ti=Math.min(this.o.ti,this.o.nt);const s=$('#ti');if(s){s.max=this.o.nt;s.value=this.o.ti;$('#o-ti').textContent=' '+this.o.ti}},
+pf(x,y){const p={x,y};let s=null;for(const t of this.F){const q=tpred(t.tree,p);s=s?s.map((v,i)=>v+q[i]):q}return s.map(v=>v/this.F.length)},
+change(id){if(id=='ds')this.init();else if(id=='nt'||id=='d'||id=='mf')this.build()},
+draw(c,S){grid(c,S);if(this.o.view=='one'){const t=this.F[this.o.ti-1],m=new Map();for(const i of t.bi)m.set(this.T[i],(m.get(this.T[i])||0)+1);heat(c,S,(x,y)=>tpred(t.tree,{x,y}),80,.5);splits(c,S,t.tree);
+  for(const p of this.P){if(p.test){dots(c,S,[p]);continue}const k=m.get(p)||0;c.beginPath();c.arc(X(p.x,S),Y(p.y,S),k?3+1.8*k:3,0,6.2832);c.fillStyle=k?PAL[p.c]:'rgba(200,180,210,.25)';c.fill();if(k){c.strokeStyle='#1a0f1f';c.lineWidth=1.2;c.stroke()}}}
+ else{heat(c,S,(x,y)=>this.pf(x,y),56);dots(c,S,this.P)}},
+read(){const t=this.F[this.o.ti-1],prF=p=>am(this.pf(p.x,p.y)),prT=p=>am(tpred(t.tree,p)),used=new Set(t.bi),imp={x:0,y:0};
+ for(const f of this.F){const a={x:0,y:0},walk=nd=>{if(nd.f){a[nd.f]+=nd.dec;walk(nd.l);walk(nd.r)}};walk(f.tree);const s=a.x+a.y||1;imp.x+=a.x/s;imp.y+=a.y/s}const ix=imp.x/this.F.length,iy=imp.y/this.F.length;
+ return kv([['Cả rừng: train / test',`${pct(acc(this.P,prF,false))} / ${pct(acc(this.P,prF,true))}`],[`Riêng cây #${this.o.ti}: train / test`,`${pct(acc(this.P,prT,false))} / ${pct(acc(this.P,prT,true))}`],[`Điểm cây #${this.o.ti} không rút được`,`${this.T.length-used.size} / ${this.T.length} (${pct(1-used.size/this.T.length)})`]])+
+ '<p class="note">Độ quan trọng đặc trưng (giảm Gini trung bình)</p>'+barRows([['x₁',ix,pct(ix)],['x₂',iy,pct(iy)]],1)+'<p class="note">Mỗi mẫu bootstrap bỏ sót khoảng 37% điểm; các điểm đó (out-of-bag) dùng được để kiểm tra miễn phí.</p>'}});
+
+/* ================= 8. GRADIENT BOOSTING ================= */
+function rgrow(pts,d,minL=3){const n=pts.length,m=pts.reduce((s,p)=>s+p.r,0)/(n||1),nd={v:m};if(d<=0||n<2*minL)return nd;const s=pts.slice().sort((a,b)=>a.x-b.x);let tot=0;for(const p of s)tot+=p.r;let L=0,best=null;
+ for(let k=0;k<n-1;k++){L+=s[k].r;const nl=k+1,nr=n-nl;if(nl<minL||nr<minL||s[k].x===s[k+1].x)continue;const R=tot-L,g=L*L/nl+R*R/nr;if(!best||g>best.g)best={g,k,t:(s[k].x+s[k+1].x)/2}}
+ if(!best)return nd;nd.t=best.t;nd.l=rgrow(s.slice(0,best.k+1),d-1,minL);nd.r=rgrow(s.slice(best.k+1),d-1,minL);return nd}
+const rpred=(nd,x)=>{while(nd.t!=null)nd=x<=nd.t?nd.l:nd.r;return nd.v};
+def({id:'boosting',sec:'sup',grp:'Học có giám sát · Ensemble kiểu boosting',name:'Gradient Boosting: XGBoost, LightGBM, CatBoost',
+idea:'Xây các cây nhỏ nối tiếp nhau; mỗi cây mới học phần sai số còn lại (phần dư) của các cây trước, rồi được cộng vào mô hình sau khi nhân với learning rate. Đây là nhóm thuật toán thường thắng ở dữ liệu bảng.',
+hint:'Khung trên: dữ liệu và mô hình F(x) (đường trắng), điểm rỗng là tập kiểm tra. Khung dưới: phần dư mà cây kế tiếp phải học (chấm hồng) và cây vừa học được (đường xanh lá). Bấm “Thêm 1 cây” vài lần, rồi đặt learning rate lớn và “Chạy 150 cây” để thấy sai số kiểm tra tăng trở lại.',
+when:'Dữ liệu bảng cần độ chính xác cao nhất (cuộc thi Kaggle, FinTech, chấm điểm tín dụng, dự báo nhu cầu); dữ liệu có giá trị thiếu (XGBoost/LightGBM xử lý sẵn); CatBoost mạnh với biến phân loại nhiều giá trị.',pros:'Độ chính xác rất cao; hỗ trợ dữ liệu mất cân bằng (scale_pos_weight).',cons:'Nhiều siêu tham số, dễ overfitting nếu không dùng early stopping, khó giải thích (cần SHAP).',ex:'Phát hiện gian lận giao dịch điện tử, dự đoán khả năng vỡ nợ.',
+code:[{t:'HistGradientBoosting có early stopping (và XGBoost)',c:`from sklearn.datasets import load_breast_cancer
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import roc_auc_score
+
+X, y = load_breast_cancer(return_X_y=True)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+gb = HistGradientBoostingClassifier(learning_rate=0.1, max_iter=300,
+                                    early_stopping=True, random_state=42).fit(X_tr, y_tr)
+print("ROC-AUC:", roc_auc_score(y_te, gb.predict_proba(X_te)[:, 1]))
+
+# Với XGBoost (pip install xgboost):
+# from xgboost import XGBClassifier
+# xgb = XGBClassifier(n_estimators=400, learning_rate=0.05, max_depth=4,
+#                     subsample=0.8, colsample_bytree=0.8, eval_metric="logloss")
+# xgb.fit(X_tr, y_tr)`}],
+o:{lr:.3,d:2},
+ui:()=>sl('lr','learning_rate',.05,1,.05,v=>v.toFixed(2))+sl('d','Độ sâu mỗi cây',1,4,1)+bts(bt('one','Thêm 1 cây','pri'),bt('run','Chạy 150 cây'),bt('reset','Đặt lại')),
+init(){seed(51);this.P=[];for(let i=0;i<80;i++){const x=rnd();this.P.push({x,y:clamp(.5+.28*Math.sin(x*8.2)+gauss()*.07,.03,.97),test:rnd()<.3})}this.reset()},
+reset(){this.T=this.P.filter(p=>!p.test);this.f0=this.T.reduce((s,p)=>s+p.y,0)/this.T.length;for(const p of this.P)p.f=this.f0;this.trees=[];this.last=null;this.lr=this.o.lr;this.hist=[[],[]];this.target=0;this.rec()},
+rec(){const m=t=>{let s=0,n=0;for(const p of this.P)if(!!p.test===t){s+=(p.y-p.f)**2;n++}return s/n};this.hist[0].push(m(false));this.hist[1].push(m(true))},
+add(){const res=this.T.map(p=>({x:p.x,r:p.y-p.f})),tr=rgrow(res,this.o.d);for(const p of this.P)p.f+=this.lr*rpred(tr,p.x);this.trees.push(tr);this.last={tr,res};this.rec()},
+F(x){let s=this.f0;for(const t of this.trees)s+=this.lr*rpred(t,x);return s},
+change(id){if(id=='lr')this.reset()},
+act(a){if(a=='one')this.add();else if(a=='reset')this.reset();else{this.target=Math.min(400,this.trees.length+150);go()}},
+tick(){if(this.trees.length<this.target){this.add();return true}return false},
+draw(c,S){c.fillStyle='#160c1a';c.fillRect(0,0,S,S);const H1=S*.6,ya=v=>12+(1-v)*(H1-24),B0=H1+14,yb=r=>B0+18+(.45-r)/.9*(S-B0-26);
+ c.strokeStyle='rgba(255,255,255,.05)';c.lineWidth=1;c.beginPath();for(let i=1;i<10;i++){const p=Math.round(i*S/10)+.5;c.moveTo(p,0);c.lineTo(p,S)}c.stroke();
+ c.fillStyle='#22152a';c.fillRect(0,B0,S,S-B0);c.strokeStyle='rgba(255,255,255,.3)';c.setLineDash([4,4]);c.beginPath();c.moveTo(0,yb(0));c.lineTo(S,yb(0));c.stroke();c.setLineDash([]);
+ txt(c,'Dữ liệu và mô hình F(x)',10,20);txt(c,'Phần dư y − F(x) mà cây kế tiếp phải học',10,B0+16);
+ for(const p of this.P){c.beginPath();c.arc(X(p.x,S),ya(p.y),4,0,6.2832);if(p.test){c.strokeStyle=PAL[1];c.lineWidth=2;c.stroke()}else{c.fillStyle=PAL[0];c.fill()}}
+ c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();for(let i=0;i<=200;i++){const x=i/200,v=this.F(x);i?c.lineTo(X(x,S),ya(v)):c.moveTo(X(x,S),ya(v))}c.stroke();
+ const res=this.last?this.last.res:this.T.map(p=>({x:p.x,r:p.y-p.f}));c.fillStyle=PAL[0];for(const q of res){c.beginPath();c.arc(X(q.x,S),yb(Math.max(-.45,Math.min(.45,q.r))),3,0,6.2832);c.fill()}
+ if(this.last){c.strokeStyle=PAL[2];c.lineWidth=2.5;c.beginPath();for(let i=0;i<=300;i++){const x=i/300,v=rpred(this.last.tr,x);i?c.lineTo(X(x,S),yb(v)):c.moveTo(X(x,S),yb(v))}c.stroke()}},
+read(){const h=this.hist,te=h[1];let bi=0;for(let i=1;i<te.length;i++)if(te[i]<te[bi])bi=i;const n=this.trees.length;
+ return kv([['Số cây',n],['learning_rate',f2(this.lr)],['MSE train',f2(h[0][n]*1e3,2)+'·10⁻³'],['MSE test',f2(te[n]*1e3,2)+'·10⁻³'],['Test tốt nhất',`sau ${bi} cây (${f2(te[bi]*1e3,2)}·10⁻³)`]])+spark([h[0],h[1]],[PAL[0],PAL[1]])+`<p class="lg">Sai số theo số cây:<i style="--c:${PAL[0]}"></i>train<i style="--c:${PAL[1]}"></i>test</p>`+
+ (n>bi+15?`<p class="note warn">Sai số test đã tăng trở lại sau cây thứ ${bi} trong khi train vẫn giảm. early_stopping=True sẽ dừng quanh đó.</p>`:'<p class="note">Learning rate nhỏ cần nhiều cây hơn nhưng thường tổng quát tốt hơn.</p>')}});
+
+/* ================= 9. K-MEANS ================= */
+const near=(C,p)=>{let k=0,b=1e9;C.forEach((c,i)=>{const d=(c.x-p.x)**2+(c.y-p.y)**2;if(d<b){b=d;k=i}});return k};
+function ppInit(P,K){const C=[P[Math.floor(rnd()*P.length)]];while(C.length<K){const D=P.map(p=>Math.min(...C.map(c=>(c.x-p.x)**2+(c.y-p.y)**2))),s=D.reduce((a,b)=>a+b);let r=rnd()*s,i=0;while(r>D[i]&&i<P.length-1){r-=D[i];i++}C.push(P[i])}return C}
+function silh(P,lab,K){const n=P.length;let tot=0;for(let i=0;i<n;i++){const s=new Array(K).fill(0),c=new Array(K).fill(0);for(let j=0;j<n;j++){if(i==j)continue;s[lab[j]]+=Math.hypot(P[i].x-P[j].x,P[i].y-P[j].y);c[lab[j]]++}const own=lab[i];if(!c[own])continue;const a=s[own]/c[own];let b=1e9;for(let k=0;k<K;k++)if(k!=own&&c[k])b=Math.min(b,s[k]/c[k]);tot+=(b-a)/Math.max(a,b)}return tot/n}
+function kmFull(P,K){let best=null;for(let r=0;r<4;r++){const C=ppInit(P,K).map(p=>({x:p.x,y:p.y}));let lab;for(let it=0;it<60;it++){lab=P.map(p=>near(C,p));let mv=0;C.forEach((c,k)=>{let sx=0,sy=0,n=0;P.forEach((p,i)=>{if(lab[i]==k){sx+=p.x;sy+=p.y;n++}});if(n){mv+=Math.abs(sx/n-c.x)+Math.abs(sy/n-c.y);c.x=sx/n;c.y=sy/n}});if(mv<1e-6)break}const ine=P.reduce((s,p,i)=>s+(p.x-C[lab[i]].x)**2+(p.y-C[lab[i]].y)**2,0);if(!best||ine<best.ine)best={ine,lab}}return best.lab}
+def({id:'kmeans',sec:'uns',grp:'Học không giám sát · Gom cụm',name:'K-Means',
+idea:'Chia dữ liệu thành K cụm bằng cách lặp hai bước: gán mỗi điểm về tâm cụm gần nhất, rồi dời mỗi tâm về trung bình các điểm trong cụm của nó. Lặp đến khi các tâm đứng yên.',
+hint:'Bấm “Bước tiếp” để đi chậm từng bước gán và cập nhật; vệt mờ là đường đi của tâm. “Quét K = 2…7” chấm điểm silhouette cho từng K, giống vòng lặp trong code. Thử “Trăng khuyết” và “Cụm lệch cỡ” để thấy K-Means cắt sai khi cụm không tròn hoặc không đều.',
+when:'Phân khúc khách hàng, gom nhóm thiết bị/cảm biến có hành vi giống nhau, nén dữ liệu (vector quantization). Hợp với cụm dạng tròn, kích thước tương đương.',pros:'Nhanh, đơn giản, mở rộng tốt.',cons:'Phải chọn trước K; nhạy với ngoại lai và thang đo; kém với cụm méo hoặc kích thước khác nhau.',ex:'Phân khúc khách hàng; gom thiết bị hoặc cảm biến có hành vi giống nhau; nén dữ liệu.',
+code:[{t:'Chọn K theo silhouette',c:`from sklearn.datasets import make_blobs
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+from sklearn.preprocessing import StandardScaler
+
+X, _ = make_blobs(n_samples=500, centers=4, random_state=42)
+X = StandardScaler().fit_transform(X)
+for k in range(2, 8):  # chọn K theo silhouette
+    labels = KMeans(n_clusters=k, n_init=10, random_state=42).fit_predict(X)
+    print(k, round(silhouette_score(X, labels), 3))`}],
+o:{ds:'blobs4',K:4,init:'pp'},
+ui:()=>ch('ds','Dữ liệu',[['blobs4','Bốn cụm tròn'],['uneq','Cụm lệch cỡ'],['moons','Trăng khuyết']])+sl('K','Số cụm K',2,8,1)+ch('init','Khởi tạo tâm',[['pp','k-means++'],['rand','Ngẫu nhiên']])+bts(bt('step','Bước tiếp','pri'),bt('run','Chạy đến hội tụ'),bt('reinit','Khởi tạo lại'),bt('scan','Quét K = 2…7')),
+init(){this.P=data(this.o.ds,210,61);this.sd=1;this.scan=null;this.start()},
+start(){seed(100+this.sd++);const P=this.P,K=this.o.K,C=this.o.init=='pp'?ppInit(P,K):Array.from({length:K},()=>P[Math.floor(rnd()*P.length)]);this.C=C.map(p=>({x:p.x,y:p.y,tr:[[p.x,p.y]]}));this.lab=null;this.ph='assign';this.it=0;this.done=false;this.run=false;this.sil=null},
+step(){if(this.done)return;if(this.ph=='assign'){this.lab=this.P.map(p=>near(this.C,p));this.ph='update';return}let mv=0;this.C.forEach((c,k)=>{let sx=0,sy=0,n=0;this.P.forEach((p,i)=>{if(this.lab[i]==k){sx+=p.x;sy+=p.y;n++}});if(n){mv+=Math.hypot(sx/n-c.x,sy/n-c.y);c.x=sx/n;c.y=sy/n;c.tr.push([c.x,c.y])}});this.it++;this.ph='assign';if(mv<1e-6){this.done=true;this.run=false;this.sil=silh(this.P,this.lab,this.C.length)}},
+change(id){if(id=='ds')this.init();else this.start()},
+act(a){if(a=='step')this.step();else if(a=='run'){this.run=true;this.fr=0;go()}else if(a=='reinit')this.start();else{seed(7);this.scan=[2,3,4,5,6,7].map(k=>[k,silh(this.P,kmFull(this.P,k),k)])}},
+tick(){if(!this.run)return false;if(++this.fr%20==0)this.step();return this.run},
+draw(c,S){grid(c,S);const C=this.C,K=C.length;if(this.lab)heat(c,S,(x,y)=>{const k=near(C,{x,y});return C.map((_,i)=>i==k?1:0)},60,.2);
+ dots(c,S,this.P,{col:p=>this.lab?PAL[this.lab[this.P.indexOf(p)]%8]:'#8d7d94',r:4});
+ C.forEach((cc,k)=>{c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1.5;c.beginPath();cc.tr.forEach(([x,y],i)=>i?c.lineTo(X(x,S),Y(y,S)):c.moveTo(X(x,S),Y(y,S)));c.stroke();c.beginPath();c.arc(X(cc.x,S),Y(cc.y,S),10,0,6.2832);c.fillStyle=PAL[k%8];c.fill();c.lineWidth=3;c.strokeStyle='#1a0f1f';c.stroke();c.beginPath();c.arc(X(cc.x,S),Y(cc.y,S),13,0,6.2832);c.strokeStyle='#fff';c.lineWidth=2;c.stroke()})},
+read(){let ine=null;if(this.lab)ine=this.P.reduce((s,p,i)=>s+(p.x-this.C[this.lab[i]].x)**2+(p.y-this.C[this.lab[i]].y)**2,0);
+ let h=kv([['Bước kế tiếp',this.done?'đã hội tụ':this.ph=='assign'?'GÁN điểm về tâm gần nhất':'CẬP NHẬT tâm = trung bình cụm'],['Số vòng cập nhật',this.it],['Inertia (tổng bình phương khoảng cách)',ine==null?'—':f2(ine,3)],['Silhouette',this.sil==null?'tính khi hội tụ':f2(this.sil,3)]]);
+ if(this.scan){const mx=Math.max(...this.scan.map(s=>s[1])),bk=this.scan.find(s=>s[1]==mx)[0];h+='<p class="note">Silhouette theo K (càng gần 1 càng tách bạch)</p>'+barRows(this.scan.map(([k,s])=>[`K = ${k}`,Math.max(0,s),f2(s),k==bk]),mx)+`<p class="note">K tốt nhất theo silhouette: <b>${bk}</b>.</p>`}
+ return h+(this.o.ds=='moons'&&this.done?'<p class="note warn">K-Means chỉ tạo được các vùng lồi quanh tâm nên cắt ngang hai mặt trăng. DBSCAN xử lý dạng này tốt hơn.</p>':'')}});
+
+/* ================= 10. DBSCAN ================= */
+def({id:'dbscan',sec:'uns',grp:'Học không giám sát · Gom cụm',name:'DBSCAN (và Hierarchical Clustering)',
+idea:'Một điểm là “lõi” nếu trong bán kính eps có ít nhất min_samples điểm. Các điểm lõi chạm nhau nối thành một cụm, điểm biên dính vào cụm gần đó, điểm lẻ loi bị gán nhãn nhiễu (−1). Không cần chọn trước số cụm. Hierarchical Clustering thì xây cây phân cấp cụm (dendrogram), hợp khi muốn xem cấu trúc nhiều mức.',
+hint:'Chạm vào một điểm để xem vòng eps và số láng giềng của nó. Chấm to là điểm lõi, chấm nhỏ là điểm biên, dấu × xám là nhiễu. Bấm “Lan dần” để xem cụm mọc theo mật độ. Thử eps quá nhỏ (mọi thứ thành nhiễu) và quá lớn (mọi thứ dính thành một cụm).',
+when:'Cụm có hình dạng bất kỳ, dữ liệu có nhiều nhiễu, dữ liệu vị trí địa lý (GPS). Chọn Hierarchical khi dữ liệu nhỏ và cần cây phân cấp.',pros:'Tự phát hiện nhiễu, cụm hình dạng tùy ý.',cons:'Khó chọn eps; kém khi mật độ các cụm chênh lệch.',ex:'Dữ liệu vị trí GPS, dữ liệu có nhiều nhiễu.',
+code:[{t:'DBSCAN trên dữ liệu hai mặt trăng',c:`from sklearn.datasets import make_moons
+from sklearn.cluster import DBSCAN
+
+X, _ = make_moons(n_samples=400, noise=0.07, random_state=42)
+labels = DBSCAN(eps=0.2, min_samples=5).fit_predict(X)
+print("Số cụm:", len(set(labels)) - (1 if -1 in labels else 0))
+print("Số điểm nhiễu:", (labels == -1).sum())`}],
+o:{ds:'moons',eps:.055,mp:5},
+ui:()=>ch('ds','Dữ liệu',[['moons','Trăng khuyết + nhiễu'],['circles','Vòng tròn + nhiễu'],['blobs3','Ba cụm + nhiễu']])+sl('eps','eps (bán kính láng giềng)',.02,.15,.005,v=>v.toFixed(3))+sl('mp','min_samples',2,15,1)+bts(bt('play','Lan dần','pri')),
+init(){this.P=data(this.o.ds,230,71);for(let i=0;i<18;i++)this.P.push({x:.03+rnd()*.94,y:.03+rnd()*.94,c:0});this.q=null;this.run()},
+run(){const P=this.P,n=P.length,e2=this.o.eps**2;this.nb=P.map(p=>{const r=[];P.forEach((q,j)=>{if((p.x-q.x)**2+(p.y-q.y)**2<=e2)r.push(j)});return r});const core=this.nb.map(r=>r.length>=this.o.mp),lab=new Array(n).fill(-2),ord=[];let cid=0;
+ for(let i=0;i<n;i++){if(lab[i]!=-2||!core[i])continue;lab[i]=cid;ord.push(i);const Q=[i];while(Q.length){const j=Q.shift();for(const k of this.nb[j])if(lab[k]==-2){lab[k]=cid;ord.push(k);if(core[k])Q.push(k)}}cid++}
+ for(let i=0;i<n;i++)if(lab[i]==-2){lab[i]=-1;ord.push(i)}this.lab=lab;this.core=core;this.ord=ord;this.k=cid;this.pos=new Array(n);ord.forEach((i,r)=>this.pos[i]=r);this.shown=n},
+change(id){if(id=='ds')this.init();else this.run()},
+act(){this.shown=0;go()},
+tick(){if(this.shown<this.ord.length){this.shown+=2;return true}return false},
+tap(x,y){let b=1e9,k=null;this.P.forEach((p,i)=>{const d=(p.x-x)**2+(p.y-y)**2;if(d<b){b=d;k=i}});this.q=k},
+draw(c,S){grid(c,S);const P=this.P;if(this.q!=null){const p=P[this.q];c.fillStyle='rgba(255,255,255,.07)';c.beginPath();c.arc(X(p.x,S),Y(p.y,S),this.o.eps*S,0,6.2832);c.fill();c.strokeStyle='#fff';c.setLineDash([5,5]);c.lineWidth=1.5;c.stroke();c.setLineDash([]);c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=1;c.beginPath();for(const j of this.nb[this.q]){c.moveTo(X(p.x,S),Y(p.y,S));c.lineTo(X(P[j].x,S),Y(P[j].y,S))}c.stroke()}
+ P.forEach((p,i)=>{const x=X(p.x,S),y=Y(p.y,S);if(this.pos[i]>=this.shown){c.fillStyle='rgba(200,180,210,.25)';c.beginPath();c.arc(x,y,3,0,6.2832);c.fill();return}
+  const l=this.lab[i];if(l<0){c.strokeStyle='#9d8ca4';c.lineWidth=1.8;c.beginPath();c.moveTo(x-4,y-4);c.lineTo(x+4,y+4);c.moveTo(x+4,y-4);c.lineTo(x-4,y+4);c.stroke();return}
+  c.beginPath();c.arc(x,y,this.core[i]?5:3.2,0,6.2832);c.fillStyle=PAL[l%8];c.fill();if(this.core[i]){c.strokeStyle='#1a0f1f';c.lineWidth=1.2;c.stroke()}});
+ if(this.q!=null){const p=P[this.q];c.beginPath();c.arc(X(p.x,S),Y(p.y,S),8,0,6.2832);c.strokeStyle='#fff';c.lineWidth=2.5;c.stroke()}},
+read(){const n=this.P.length,nc=this.core.filter(Boolean).length,nn=this.lab.filter(l=>l<0).length;let h=kv([['Số cụm tìm được',this.k],['Điểm lõi',nc],['Điểm biên',n-nc-nn],['Nhiễu (nhãn −1)',nn]]);
+ if(this.q!=null){const m=this.nb[this.q].length,t=this.core[this.q]?'điểm lõi':this.lab[this.q]>=0?'điểm biên (không đủ láng giềng nhưng nằm trong vòng eps của một điểm lõi)':'nhiễu';h+=`<p class="note">Điểm đã chọn có <b>${m}</b> điểm trong bán kính eps (tính cả chính nó), min_samples = ${this.o.mp} → <b>${t}</b>.</p>`}
+ return h+'<p class="note" style="color:var(--mut)">Số cụm không được nhập ở đâu cả: nó tự xuất hiện từ eps và min_samples.</p>'}});
+
+/* ================= 11. PCA ================= */
+def({id:'pca',sec:'uns',grp:'Học không giám sát · Giảm chiều',name:'PCA (Principal Component Analysis)',
+idea:'Tìm các trục mới (thành phần chính) vuông góc với nhau, xếp theo lượng phương sai của dữ liệu mà mỗi trục giữ được. Giữ vài trục đầu là giảm số chiều mà mất ít thông tin nhất.',
+hint:'Xoay “Trục thử θ” và nhìn các chấm xanh lá (hình chiếu của dữ liệu lên trục đó): chúng trải rộng nhất đúng khi trục trùng PC1. Kéo “Chiếu lên PC1” để thấy dữ liệu 2 chiều bị ép xuống còn 1 chiều.',
+when:'Giảm chiều trước khi huấn luyện (đặc biệt với KNN, SVM, K-Means), loại bỏ đa cộng tuyến, trực quan hóa dữ liệu nhiều chiều xuống 2D/3D, nén dữ liệu cảm biến.',pros:'Nhanh, giảm nhiễu.',cons:'Chỉ bắt quan hệ tuyến tính; thành phần chính khó diễn giải. Với trực quan hóa phi tuyến có thể dùng t-SNE hoặc UMAP.',ex:'Ảnh chữ số 8×8 (64 chiều) được nén xuống số chiều ít hơn nhiều mà vẫn giữ 95% phương sai, như đoạn code bên dưới.',
+code:[{t:'Giữ 95% phương sai của bộ chữ số',c:`from sklearn.datasets import load_digits
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+
+X, y = load_digits(return_X_y=True)
+X = StandardScaler().fit_transform(X)
+pca = PCA(n_components=0.95)  # giữ 95% phương sai
+X_pca = pca.fit_transform(X)
+print("Số chiều:", X.shape[1], "->", X_pca.shape[1])`}],
+o:{ang:35,ratio:4,th:110,pr:0},
+ui:()=>sl('ang','Hướng của đám dữ liệu',0,180,1,v=>v+'°')+sl('ratio','Độ dẹt',1,8,.5,v=>v+'×')+sl('th','Trục thử θ',0,179,1,v=>v+'°')+sl('pr','Chiếu lên PC1',0,1,.01,v=>pct(v))+bts(bt('snap','Xoay trục thử về PC1','pri')),
+init(){seed(81);this.Z=[];for(let i=0;i<160;i++)this.Z.push([gauss(),gauss()]);this.gen()},
+gen(){const a=this.o.ang*Math.PI/180,s1=.15,s2=.15/this.o.ratio;this.P=this.Z.map(([u,v])=>{const x=u*s1,y=v*s2;return{x:.5+x*Math.cos(a)-y*Math.sin(a),y:.5+x*Math.sin(a)+y*Math.cos(a)}});
+ const n=this.P.length;let mx=0,my=0;for(const p of this.P){mx+=p.x;my+=p.y}mx/=n;my/=n;let a11=0,a22=0,a12=0;for(const p of this.P){const dx=p.x-mx,dy=p.y-my;a11+=dx*dx;a22+=dy*dy;a12+=dx*dy}a11/=n-1;a22/=n-1;a12/=n-1;
+ const d=Math.sqrt(((a11-a22)/2)**2+a12*a12),l1=(a11+a22)/2+d,l2=(a11+a22)/2-d;let v=Math.abs(a12)>1e-12?[a12,l1-a11]:(a11>=a22?[1,0]:[0,1]);const L=Math.hypot(v[0],v[1]);v=[v[0]/L,v[1]/L];if(v[1]<0)v=[-v[0],-v[1]];this.st={mx,my,a11,a22,a12,l1,l2,v}},
+vth(){const t=this.o.th*Math.PI/180,c=Math.cos(t),s=Math.sin(t),q=this.st;return q.a11*c*c+2*q.a12*c*s+q.a22*s*s},
+change(id){if(id=='ang'||id=='ratio')this.gen()},
+act(){const v=this.st.v;this.tgt=((Math.atan2(v[1],v[0])*180/Math.PI)+180)%180;go()},
+tick(){if(this.tgt==null)return false;const d=((this.tgt-this.o.th+270)%180)-90;if(Math.abs(d)<.4){this.o.th=Math.round(this.tgt)%180;this.tgt=null}else this.o.th=(this.o.th+d*.12+180)%180;const s=$('#th');if(s){s.value=this.o.th;$('#o-th').textContent=' '+Math.round(this.o.th)+'°'}return this.tgt!=null},
+draw(c,S){grid(c,S);const q=this.st,M=[X(q.mx,S),Y(q.my,S)],t=this.o.th*Math.PI/180,u=[Math.cos(t),Math.sin(t)];
+ c.strokeStyle='rgba(255,255,255,.45)';c.setLineDash([6,6]);c.lineWidth=1.5;c.beginPath();c.moveTo(M[0]-u[0]*S,M[1]+u[1]*S);c.lineTo(M[0]+u[0]*S,M[1]-u[1]*S);c.stroke();c.setLineDash([]);
+ c.fillStyle=PAL[2];for(const p of this.P){const k=(p.x-q.mx)*u[0]+(p.y-q.my)*u[1];c.beginPath();c.arc(X(q.mx+k*u[0],S),Y(q.my+k*u[1],S),2.6,0,6.2832);c.fill()}
+ const v=q.v,pr=this.o.pr;dots(c,S,this.P.map(p=>{const k=(p.x-q.mx)*v[0]+(p.y-q.my)*v[1],px=q.mx+k*v[0],py=q.my+k*v[1];return{x:p.x+(px-p.x)*pr,y:p.y+(py-p.y)*pr}}),{col:()=>'#c9a7ff',r:4});
+ const r1=2*Math.sqrt(q.l1)*S,r2=2*Math.sqrt(Math.max(q.l2,0))*S;arrow(c,M[0],M[1],M[0]+v[0]*r1,M[1]-v[1]*r1,PAL[0]);arrow(c,M[0],M[1],M[0]-v[1]*r2,M[1]-v[0]*r2,PAL[1]);
+ txt(c,'PC1',M[0]+v[0]*(r1+16),M[1]-v[1]*(r1+16)+4,PAL[0],'center');txt(c,'PC2',M[0]-v[1]*(r2+18),M[1]-v[0]*(r2+18)+4,PAL[1],'center')},
+read(){const q=this.st,tot=q.l1+q.l2,vt=this.vth();return kv([['PC1 giữ',pct1(q.l1/tot)+' phương sai'],['PC2 giữ',pct1(q.l2/tot)+' phương sai'],['Phương sai trên trục thử',pct1(vt/q.l1)+' của mức tối đa']])+barRows([['Trục thử',vt,pct(vt/q.l1),Math.abs(vt/q.l1-1)<.005],['PC1',q.l1,'100%']],q.l1)+
+ `<p class="note">Giữ một thành phần (PC1) là giữ ${pct1(q.l1/tot)} thông tin. PCA(n_components=0.95) chọn số thành phần ít nhất sao cho tổng phần trăm này vượt 95%.${this.o.ratio<=1.5?' Đám dữ liệu gần tròn: mọi hướng có phương sai như nhau, PCA không giảm chiều được bao nhiêu.':''}</p>`}});
+
+/* ================= 12. ISOLATION FOREST ================= */
+const cfac=n=>n>2?2*(Math.log(n-1)+.5772156649)-2*(n-1)/n:n==2?1:0;
+function itree(P,idx,d,lim){if(d>=lim||idx.length<=1)return{n:idx.length};const f=rnd()<.5?'x':'y';let mn=1e9,mx=-1e9;for(const i of idx){mn=Math.min(mn,P[i][f]);mx=Math.max(mx,P[i][f])}if(mx-mn<1e-9)return{n:idx.length};const t=mn+rnd()*(mx-mn);return{f,t,l:itree(P,idx.filter(i=>P[i][f]<t),d+1,lim),r:itree(P,idx.filter(i=>P[i][f]>=t),d+1,lim)}}
+const plen=(nd,p)=>{let d=0;while(nd.f){nd=p[nd.f]<nd.t?nd.l:nd.r;d++}return d+cfac(nd.n)};
+const ISO_RGB=[[143,122,168],[255,143,163]];
+def({id:'isolation',sec:'uns',grp:'Học không giám sát · Phát hiện bất thường',name:'Isolation Forest',
+idea:'Dùng nhiều cây chia dữ liệu ngẫu nhiên. Điểm bất thường nằm lẻ loi nên bị “cô lập” chỉ sau vài lần chia, tức đường đi trong cây ngắn; điểm bình thường nằm giữa đám đông cần rất nhiều lần chia.',
+hint:'Chạm vào một điểm để xem một cây ngẫu nhiên cô lập nó từng nhát một. So sánh một điểm giữa đám đông với một điểm lẻ loi ở rìa. Màu nền là điểm bất thường trung bình của cả rừng (hồng là bất thường); vòng trắng là các điểm bị gắn cờ theo tỷ lệ contamination.',
+when:'Phát hiện giao dịch gian lận khi có rất ít hoặc không có nhãn; phát hiện lỗi cảm biến/thiết bị IoT; giám sát hệ thống và an ninh mạng.',pros:'Nhanh, không cần nhãn, hoạt động tốt với dữ liệu nhiều chiều.',cons:'Cần ước lượng tỷ lệ bất thường (contamination); khó với bất thường tinh vi nằm gần dữ liệu bình thường.',ex:'Giao dịch gian lận, cảm biến lỗi, giám sát an ninh mạng.',
+code:[{t:'Isolation Forest với 3% bất thường',c:`import numpy as np
+from sklearn.ensemble import IsolationForest
+
+rng = np.random.RandomState(42)
+normal = rng.normal(0, 1, size=(500, 2))
+outlier = rng.uniform(-6, 6, size=(15, 2))
+X = np.vstack([normal, outlier])
+iso = IsolationForest(contamination=0.03, random_state=42).fit(X)
+pred = iso.predict(X)  # -1: bất thường, 1: bình thường
+print("Số điểm bất thường phát hiện:", (pred == -1).sum())`}],
+o:{cont:.04},
+ui:()=>sl('cont','contamination (tỷ lệ bất thường ước lượng)',.01,.12,.01,v=>pct(v))+bts(bt('demo','Cô lập lại điểm đã chọn','pri'),bt('forest','Rừng ngẫu nhiên mới')),
+init(){seed(91);this.P=[];for(let i=0;i<170;i++)this.P.push({x:clamp(.58+gauss()*.085),y:clamp(.4+gauss()*.085)});for(let i=0;i<60;i++)this.P.push({x:clamp(.27+gauss()*.05),y:clamp(.72+gauss()*.05)});for(let i=0;i<10;i++)this.P.push({x:.04+rnd()*.92,y:.04+rnd()*.92});this.fs=1;this.qi=null;this.iso=null;this.forest()},
+forest(){seed(200+this.fs++);const n=this.P.length,m=128,lim=Math.ceil(Math.log2(m));this.T=[];for(let t=0;t<80;t++){const a=this.P.map((_,i)=>i);for(let i=0;i<m;i++){const j=i+Math.floor(rnd()*(n-i));[a[i],a[j]]=[a[j],a[i]]}this.T.push(itree(this.P,a.slice(0,m),0,lim))}this.cn=cfac(m);this.sc=this.P.map(p=>this.score(p));this.cache=null},
+avg(p){let s=0;for(const t of this.T)s+=plen(t,p);return s/this.T.length},
+score(p){return Math.pow(2,-this.avg(p)/this.cn)},
+demo(){if(this.qi==null)return;const P=this.P,p=P[this.qi];let idx=P.map((_,i)=>i);const box=[0,1,0,1],L=[];seed(300+(this.dn=(this.dn||0)+1));
+ while(idx.length>1&&L.length<80){const f=rnd()<.5?'x':'y';let mn=1e9,mx=-1e9;for(const i of idx){mn=Math.min(mn,P[i][f]);mx=Math.max(mx,P[i][f])}if(mx-mn<1e-9)break;const t=mn+rnd()*(mx-mn);L.push({f,t,b:box.slice()});
+  if(p[f]<t){idx=idx.filter(i=>P[i][f]<t);if(f=='x')box[1]=t;else box[3]=t}else{idx=idx.filter(i=>P[i][f]>=t);if(f=='x')box[0]=t;else box[2]=t}}
+ this.iso={L,box:box.slice(),shown:0,fr:0};go()},
+act(a){if(a=='forest')this.forest();else this.demo()},
+tap(x,y){let b=1e9;this.P.forEach((p,i)=>{const d=(p.x-x)**2+(p.y-y)**2;if(d<b){b=d;this.qi=i}});this.demo()},
+tick(){const s=this.iso;if(!s||s.shown>=s.L.length)return false;if(++s.fr%12==0)s.shown++;return true},
+thr(){const s=[...this.sc].sort((a,b)=>b-a),k=Math.max(1,Math.round(this.o.cont*s.length));return s[k-1]},
+draw(c,S){if(!this.cache||this.cache.width!==Math.round(S)){const o=document.createElement('canvas');o.width=o.height=Math.round(S);const g=o.getContext('2d');grid(g,S);heat(g,S,(x,y)=>{const t=Math.min(1,Math.max(0,(this.score({x,y})-.36)/.3));return[1-t,t]},48,.6,ISO_RGB);this.cache=o}
+ c.drawImage(this.cache,0,0,S,S);const th=this.thr(),s=this.iso;
+ if(s){for(let k=0;k<s.shown;k++){const l=s.L[k],b=l.b;c.strokeStyle=k==s.shown-1?'#fff':'rgba(255,255,255,.6)';c.lineWidth=k==s.shown-1?2.5:1.5;c.beginPath();if(l.f=='x'){c.moveTo(X(l.t,S),Y(b[2],S));c.lineTo(X(l.t,S),Y(b[3],S))}else{c.moveTo(X(b[0],S),Y(l.t,S));c.lineTo(X(b[1],S),Y(l.t,S))}c.stroke()}
+  if(s.shown>=s.L.length){const b=s.box;c.strokeStyle=PAL[2];c.lineWidth=2.5;c.strokeRect(X(b[0],S),Y(b[3],S),(b[1]-b[0])*S,(b[3]-b[2])*S)}}
+ this.P.forEach((p,i)=>{const x=X(p.x,S),y=Y(p.y,S),f=this.sc[i]>=th;c.beginPath();c.arc(x,y,f?5:3.4,0,6.2832);c.fillStyle=f?PAL[0]:'#efe3f2';c.fill();if(f){c.beginPath();c.arc(x,y,9,0,6.2832);c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}});
+ if(this.qi!=null){const p=this.P[this.qi];c.beginPath();c.arc(X(p.x,S),Y(p.y,S),12,0,6.2832);c.strokeStyle=PAL[2];c.lineWidth=3;c.stroke()}},
+read(){const th=this.thr(),k=this.sc.filter(v=>v>=th).length,s=this.iso,rows=[['Điểm bị gắn cờ',`${k} / ${this.P.length}`],['Ngưỡng điểm bất thường',f2(th,3)]];
+ if(this.qi!=null){rows.push(['Điểm đã chọn: điểm bất thường',f2(this.sc[this.qi],3)+(this.sc[this.qi]>=th?' · bị gắn cờ':' · bình thường')],['Độ dài đường đi trung bình (80 cây)',f2(this.avg(this.P[this.qi]),1)]);if(s)rows.push(['Cây minh họa',s.shown<s.L.length?`đang chia… nhát ${s.shown}`:`cô lập sau ${s.L.length} lần chia`])}
+ return kv(rows)+`<p class="note">Điểm bất thường = 2^(−độ dài trung bình / ${f2(this.cn,1)}), trong đó ${f2(this.cn,1)} là độ dài trung bình kỳ vọng khi mỗi cây dùng 128 mẫu. Gần 1: rất bất thường; dưới 0,5: bình thường.</p>`+(this.qi==null?'<p class="note warn">Chạm vào một điểm trong hình để bắt đầu.</p>':'')}});
+
+/* ================= 13. MLP ================= */
+def({id:'mlp',sec:'nn',grp:'Mạng nơ-ron',name:'Mạng nơ-ron (MLP) và Deep Learning',
+idea:'Nhiều lớp nơ-ron nối nhau; mỗi nơ-ron tính tổ hợp tuyến tính của đầu vào rồi qua một hàm kích hoạt phi tuyến (tanh, ReLU). Lan truyền ngược (backpropagation) tính đạo hàm của hàm mất mát theo từng trọng số để cập nhật dần. MLPClassifier của scikit-learn là dạng đơn giản nhất.',
+hint:'Mạng tự huấn luyện ngay khi mở; xem biên quyết định uốn dần theo từng epoch. Ít nơ-ron thì biên đơn giản; dữ liệu “Xoắn ốc” cần nhiều nơ-ron và 2 lớp ẩn. Trong sơ đồ mạng, đường hồng là trọng số dương, xanh là âm, càng dày càng lớn.',
+when:'Dữ liệu lớn, quan hệ phi tuyến phức tạp; ảnh (CNN), chuỗi/văn bản (RNN/LSTM/Transformer), âm thanh. Với dữ liệu bảng cỡ nhỏ và vừa, boosting thường tốt hơn và rẻ hơn.',pros:'Biểu diễn rất mạnh, học đặc trưng tự động.',cons:'Cần nhiều dữ liệu và tài nguyên, nhiều siêu tham số, khó giải thích.',ex:'Ảnh, âm thanh, văn bản lớn. Với ảnh/văn bản thực tế nên dùng PyTorch hoặc TensorFlow/Keras thay cho MLPClassifier.',
+code:[{t:'MLPClassifier hai lớp ẩn (64, 32) trên bộ chữ số',c:`from sklearn.datasets import load_digits
+from sklearn.neural_network import MLPClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X, y = load_digits(return_X_y=True)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+mlp = make_pipeline(StandardScaler(),
+                    MLPClassifier(hidden_layer_sizes=(64, 32), max_iter=500, random_state=42))
+mlp.fit(X_tr, y_tr)
+print("Accuracy:", mlp.score(X_te, y_te))`}],
+o:{ds:'circles',h:6,L:'1',act:'tanh',lr:.3},
+ui:()=>ch('ds','Dữ liệu',[['circles','Vòng tròn'],['xor','XOR'],['moons','Trăng khuyết'],['spiral','Xoắn ốc']])+sl('h','Số nơ-ron mỗi lớp ẩn',1,16,1)+ch('L','Số lớp ẩn',[['1','1 lớp'],['2','2 lớp']])+ch('act','Hàm kích hoạt',[['tanh','tanh'],['relu','ReLU']])+sl('lr','learning_rate',.03,1,.01,v=>v.toFixed(2))+bts(bt('play','Huấn luyện / tạm dừng','pri'),bt('reset','Khởi tạo lại trọng số')),
+init(){this.P=split(data(this.o.ds,200,101));this.reset()},
+reset(){seed(7+(this.rs=(this.rs||0)+1));const h=this.o.h,sz=[2,h,...(this.o.L=='2'?[Math.max(2,Math.ceil(h/2))]:[]),1];this.sz=sz;this.W=[];this.B=[];this.VW=[];this.VB=[];
+ for(let l=0;l<sz.length-1;l++){const a=sz[l],b=sz[l+1],s=Math.sqrt((this.o.act=='relu'?2:1)/a);this.W.push(Array.from({length:b},()=>Array.from({length:a},()=>gauss()*s)));this.B.push(new Array(b).fill(0));this.VW.push(Array.from({length:b},()=>new Array(a).fill(0)));this.VB.push(new Array(b).fill(0))}
+ this.ep=0;this.hist=[];this.loss=null;this.on=true;this.svg='';go()},
+fwd(x,y){const A=[[(x-.5)*4,(y-.5)*4]],L=this.W.length,relu=this.o.act=='relu';for(let l=0;l<L;l++){const a=A[l],W=this.W[l],B=this.B[l],o=[];for(let i=0;i<W.length;i++){let z=B[i];for(let j=0;j<a.length;j++)z+=W[i][j]*a[j];o.push(l==L-1?sig(z):relu?Math.max(0,z):Math.tanh(z))}A.push(o)}return A},
+step(){const L=this.W.length,gW=this.W.map(m=>m.map(r=>r.map(()=>0))),gB=this.B.map(b=>b.map(()=>0)),relu=this.o.act=='relu';let loss=0,n=0;
+ for(const p of this.P){if(p.test)continue;n++;const A=this.fwd(p.x,p.y),out=A[L][0];loss-=p.c?Math.log(out+1e-9):Math.log(1-out+1e-9);let d=[out-p.c];
+  for(let l=L-1;l>=0;l--){const a=A[l];for(let i=0;i<d.length;i++){gB[l][i]+=d[i];for(let j=0;j<a.length;j++)gW[l][i][j]+=d[i]*a[j]}
+   if(l>0){const nd=new Array(a.length);for(let j=0;j<a.length;j++){let s=0;for(let i=0;i<d.length;i++)s+=this.W[l][i][j]*d[i];nd[j]=s*(relu?(a[j]>0?1:0):1-a[j]*a[j])}d=nd}}}
+ const lr=this.o.lr;for(let l=0;l<L;l++)for(let i=0;i<this.W[l].length;i++){for(let j=0;j<this.W[l][i].length;j++){this.VW[l][i][j]=.9*this.VW[l][i][j]-lr*gW[l][i][j]/n;this.W[l][i][j]+=this.VW[l][i][j]}this.VB[l][i]=.9*this.VB[l][i]-lr*gB[l][i]/n;this.B[l][i]+=this.VB[l][i]}
+ this.loss=loss/n;this.ep++;if(this.ep%5==0)this.hist.push(this.loss)},
+tick(){if(!this.on)return false;for(let s=0;s<5;s++)this.step();if(this.ep>=4000)this.on=false;return this.on},
+change(id){if(id=='ds')this.init();else if(id!='lr')this.reset()},
+act(a){if(a=='play'){this.on=!this.on;go()}else this.reset()},
+draw(c,S){grid(c,S);const p=(x,y)=>this.fwd(x,y)[this.W.length][0];heat(c,S,(x,y)=>{const q=p(x,y);return[1-q,q]},46);contour(c,S,(x,y)=>p(x,y)-.5,48);dots(c,S,this.P)},
+net(){const sz=this.sz,W=270,H=150,cx=l=>20+l*(W-40)/(sz.length-1),cy=(l,i)=>H/2+(i-(sz[l]-1)/2)*Math.min(17,(H-20)/Math.max(1,sz[l]-1));let e='',nd='';
+ this.W.forEach((m,l)=>m.forEach((r,i)=>r.forEach((w,j)=>{e+=`<line x1="${cx(l)}" y1="${cy(l,j)}" x2="${cx(l+1)}" y2="${cy(l+1,i)}" stroke="${w>0?PAL[0]:PAL[1]}" stroke-width="${Math.min(3.5,.3+Math.abs(w)*.9).toFixed(2)}" opacity=".7"/>`})));
+ sz.forEach((n,l)=>{for(let i=0;i<n;i++)nd+=`<circle cx="${cx(l)}" cy="${cy(l,i)}" r="5" fill="#f7eef5"/>`});return `<svg class="net" viewBox="0 0 ${W} ${H}">${e}${nd}</svg>`},
+read(){const pr=p=>this.fwd(p.x,p.y)[this.W.length][0]>=.5?1:0;if(!this.on||this.ep%25<5||!this.svg)this.svg=this.net();
+ return kv([['Epoch',this.ep+(this.on?'':' · tạm dừng')],['Log-loss (train)',this.loss==null?'—':f2(this.loss,3)],['Độ chính xác train / test',`${pct(acc(this.P,pr,false))} / ${pct(acc(this.P,pr,true))}`],['Kiến trúc',this.sz.join(' → ')]])+spark([this.hist],[PAL[0]])+'<p class="lg">Log-loss theo epoch</p>'+this.svg}});
+
+/* ================= 14. ENSEMBLE ================= */
+function fitLR(D,F=(x,y)=>[(x-.5)*4,(y-.5)*4],it=400){const n=D.length,X0=D.map(p=>F(p.x,p.y)),k=X0[0].length,w=new Array(k).fill(0);let b=0;for(let t=0;t<it;t++){const g=new Array(k).fill(0);let gb=0;D.forEach((p,i)=>{let z=b;for(let j=0;j<k;j++)z+=w[j]*X0[i][j];const e=sig(z)-p.c;for(let j=0;j<k;j++)g[j]+=e*X0[i][j];gb+=e});for(let j=0;j<k;j++)w[j]-=.5*(g[j]/n+.001*w[j]);b-=.5*gb/n}const f=(x,y)=>{const v=F(x,y);let z=b;for(let j=0;j<k;j++)z+=w[j]*v[j];return sig(z)};f.w=w;f.b=b;return f}
+const fitKNN=(D,k)=>(x,y)=>{const d=D.map(p=>[(p.x-x)**2+(p.y-y)**2,p.c]).sort((a,b)=>a[0]-b[0]);let s=0;for(let i=0;i<k;i++)s+=d[i][1];return s/k};
+const fitTree=(D,dp)=>{const t=grow(D,D.map((_,i)=>i),0,{maxD:dp,minLeaf:3},2);return(x,y)=>tpred(t,{x,y})[1]};
+def({id:'ensemble',sec:'ens',grp:'Kết hợp nhiều thuật toán',name:'Voting và Stacking',
+idea:'Các mô hình khác họ (tuyến tính, láng giềng, cây) mắc lỗi ở những chỗ khác nhau. Voting lấy trung bình xác suất (hoặc đa số phiếu); Stacking huấn luyện thêm một mô hình meta, thường là Logistic, trên dự đoán ngoài-fold của các mô hình cơ sở để học cách kết hợp chúng.',
+hint:'Chuyển giữa ba mô hình cơ sở để thấy mỗi cái sai ở một chỗ: Logistic chỉ kẻ được đường thẳng, KNN bám nhiễu, cây chỉ cắt theo trục. Rồi xem Voting và Stacking. Bảng bên cạnh là độ chính xác trên cùng tập kiểm tra (điểm rỗng).',
+when:'Khi các mô hình khác họ mắc lỗi khác nhau; cần vài phần trăm hiệu năng cuối cùng hoặc độ ổn định cao hơn.',pros:'Thường bằng hoặc hơn mô hình đơn lẻ tốt nhất và dao động ít hơn.',cons:'Chậm và nặng hơn, khó giải thích; Stacking phải dùng dự đoán ngoài-fold (cv=5) để mô hình meta không học trên dữ liệu đã thấy.',ex:'Pipeline và ensemble trong mục 6 của tài liệu, tóm tắt ở các thẻ bên dưới.',
+more:`<div class="cards" style="margin-top:14px">
+<div class="card"><h3>6.1 · Giảm chiều rồi phân loại</h3><p>Dữ liệu cảm biến IoT hàng trăm đặc trưng tương quan: chuẩn hóa → PCA → SVM hoặc Random Forest, gói trong một Pipeline.</p></div>
+<div class="card"><h3>6.2 · Phân cụm tạo đặc trưng</h3><p>K-Means gom khách hàng thành nhóm hành vi; nhãn cụm hoặc khoảng cách tới tâm cụm làm đặc trưng thêm cho XGBoost/Random Forest. K-Means chỉ được fit trên tập train.</p></div>
+<div class="card"><h3>6.3 · Phát hiện gian lận</h3><p>(1) Isolation Forest cho điểm bất thường làm đặc trưng hoặc chọn mẫu nghi ngờ cho chuyên gia gán nhãn; (2) XGBoost/LightGBM có trọng số lớp trên dữ liệu đã có nhãn; (3) chọn ngưỡng theo PR-AUC và chi phí nghiệp vụ.</p></div>
+<div class="card"><h3>6.5 · Các tổ hợp khác</h3><ul><li>Văn bản: TF-IDF hoặc embedding → Logistic/SVM; bài toán lớn dùng Transformer lấy embedding rồi Logistic hoặc XGBoost.</li><li>Ảnh: CNN trích đặc trưng → SVM/Random Forest khi ít nhãn.</li><li>Chuỗi thời gian IoT: đặc trưng trễ/cửa sổ trượt → LightGBM; hoặc LSTM kết hợp Isolation Forest.</li><li>Mất cân bằng: SMOTE/undersampling chỉ trên tập train (imblearn Pipeline) → Random Forest hoặc boosting.</li><li>Chọn đặc trưng: Lasso hoặc độ quan trọng của Random Forest → SVM, Logistic.</li></ul></div></div>`,
+code:[{t:'6.4 · StackingClassifier',c:`from sklearn.datasets import load_breast_cancer
+from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier, StackingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.svm import SVC
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import cross_val_score
+
+X, y = load_breast_cancer(return_X_y=True)
+base = [
+    ("rf", RandomForestClassifier(n_estimators=200, random_state=42)),
+    ("gb", HistGradientBoostingClassifier(random_state=42)),
+    ("svm", make_pipeline(StandardScaler(), SVC(probability=True, random_state=42))),
+]
+stack = StackingClassifier(estimators=base,
+                           final_estimator=LogisticRegression(max_iter=1000), cv=5)
+print("Stacking CV accuracy:", cross_val_score(stack, X, y, cv=5).mean())`},
+{t:'6.1 · Pipeline: chuẩn hóa → PCA → SVM',c:`from sklearn.datasets import load_breast_cancer
+from sklearn.decomposition import PCA
+from sklearn.svm import SVC
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import cross_val_score
+
+X, y = load_breast_cancer(return_X_y=True)
+pipe = make_pipeline(StandardScaler(), PCA(n_components=10), SVC(kernel="rbf"))
+print("Accuracy CV:", cross_val_score(pipe, X, y, cv=5).mean())`},
+{t:'6.2 · Khoảng cách tới tâm K-Means làm đặc trưng',c:`import numpy as np
+from sklearn.datasets import load_breast_cancer
+from sklearn.cluster import KMeans
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+X, y = load_breast_cancer(return_X_y=True)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+sc = StandardScaler().fit(X_tr)
+X_tr_s, X_te_s = sc.transform(X_tr), sc.transform(X_te)
+km = KMeans(n_clusters=5, n_init=10, random_state=42).fit(X_tr_s)  # chỉ fit trên train
+f_tr = np.hstack([X_tr_s, km.transform(X_tr_s)])  # thêm khoảng cách tới 5 tâm cụm
+f_te = np.hstack([X_te_s, km.transform(X_te_s)])
+rf = RandomForestClassifier(n_estimators=300, random_state=42).fit(f_tr, y_tr)
+print("Accuracy:", rf.score(f_te, y_te))`}],
+o:{view:'stack'},
+ui:()=>ch('view','Xem mô hình',[['lr','Logistic'],['knn','KNN (k = 3)'],['tree','Cây (sâu 3)'],['vote','Voting mềm'],['stack','Stacking']])+bts(bt('new','Dữ liệu mới')),
+init(){this.sd=(this.sd||0)+1;this.P=split(data('moons',220,110+this.sd),.32);for(const p of this.P){p.x=clamp(p.x+gauss()*.05);p.y=clamp(p.y+gauss()*.05)}this.train()},
+train(){const T=this.P.filter(p=>!p.test),mk=D=>[fitLR(D),fitKNN(D,3),fitTree(D,3)];this.base=mk(T);const K=5,oof=new Array(T.length);
+ for(let k=0;k<K;k++){const m=mk(T.filter((_,i)=>i%K!=k));T.forEach((p,i)=>{if(i%K==k)oof[i]=m.map(f=>f(p.x,p.y))})}
+ const meta=fitLR(T.map((p,i)=>({x:i,y:0,c:p.c})),i=>oof[i].map(v=>(v-.5)*4),600);this.meta=meta;
+ const B=this.base;this.M={lr:B[0],knn:B[1],tree:B[2],vote:(x,y)=>(B[0](x,y)+B[1](x,y)+B[2](x,y))/3,stack:(x,y)=>{const v=B.map(f=>(f(x,y)-.5)*4);let z=meta.b;for(let j=0;j<3;j++)z+=meta.w[j]*v[j];return sig(z)}};
+ this.acc={};for(const k in this.M)this.acc[k]=acc(this.P,p=>this.M[k](p.x,p.y)>=.5?1:0,true)},
+act(){this.init()},
+draw(c,S){grid(c,S);const f=this.M[this.o.view];heat(c,S,(x,y)=>{const p=f(x,y);return[1-p,p]},50);contour(c,S,(x,y)=>f(x,y)-.5,50);dots(c,S,this.P)},
+read(){const nm={lr:'Logistic',knn:'KNN',tree:'Cây',vote:'Voting',stack:'Stacking'},w=this.meta.w;
+ return '<p class="note" style="margin-top:0">Độ chính xác trên tập kiểm tra</p>'+barRows(Object.keys(nm).map(k=>[nm[k],this.acc[k],pct(this.acc[k]),k==this.o.view]),1)+
+ `<p class="note">Mô hình meta học được: z = ${f2(w[0],1)}·p<sub>Logistic</sub> + ${f2(w[1],1)}·p<sub>KNN</sub> + ${f2(w[2],1)}·p<sub>Cây</sub> ${this.meta.b<0?'−':'+'} ${f2(Math.abs(this.meta.b),1)}. Trọng số lớn là mô hình được tin hơn. Bấm “Dữ liệu mới” vài lần: thứ hạng mô hình đơn lẻ thay đổi, còn Voting/Stacking thường ổn định ở nhóm đầu.</p>`}});
+
+/* ---------- trang tổng quan ---------- */
+const NM={linear:'Linear / Ridge / Lasso',logistic:'Logistic',knn:'KNN','naive-bayes':'Naive Bayes',svm:'SVM',tree:'Cây quyết định',forest:'Random Forest',boosting:'Gradient Boosting',kmeans:'K-Means',dbscan:'DBSCAN',pca:'PCA',isolation:'Isolation Forest',mlp:'Mạng nơ-ron',ensemble:'Voting · Stacking'};
+const QUICK=[['Dự đoán giá trị số, quan hệ gần tuyến tính, cần giải thích',['linear']],['Phân loại nhị phân, cần xác suất và giải thích hệ số',['logistic']],['Dữ liệu bảng (tabular), cần độ chính xác cao',['forest','boosting']],['Văn bản, ít dữ liệu, cần baseline nhanh',['naive-bayes','logistic','svm']],['Dữ liệu nhỏ đến vừa, biên phân lớp phức tạp',['svm']],['Cần luật if-then dễ trình bày',['tree']],['Dữ liệu ít, muốn baseline trực quan',['knn']],['Không có nhãn, tìm nhóm khách hàng/thiết bị',['kmeans','dbscan']],['Quá nhiều đặc trưng, cần giảm chiều/trực quan hóa',['pca']],['Phát hiện giao dịch gian lận, cảm biến lỗi',['isolation']],['Ảnh, âm thanh, chuỗi thời gian dài, văn bản lớn',['mlp']]];
+const CRIT=[['Cần giải thích mô hình','Logistic/Linear, Decision Tree','Với boosting dùng SHAP để giải thích'],['Ưu tiên độ chính xác (dữ liệu bảng)','XGBoost/LightGBM/CatBoost, Random Forest','Dùng early stopping, cross-validation'],['Dữ liệu rất ít','Naive Bayes, Logistic, SVM, KNN','Tránh mô hình quá phức tạp'],['Dữ liệu rất lớn','Linear/Logistic (SGD), LightGBM, Deep Learning','KNN/SVM kernel sẽ chậm'],['Chiều rất cao (văn bản, gen)','Linear SVM, Logistic (L1/L2), Naive Bayes','Có thể kết hợp PCA/chọn đặc trưng'],['Dữ liệu mất cân bằng','Boosting + trọng số lớp, Isolation Forest','Đánh giá bằng F1/PR-AUC, không dùng accuracy'],['Không có nhãn','K-Means, DBSCAN, PCA, Isolation Forest','Đánh giá bằng silhouette hoặc chuyên gia'],['Cần chạy thời gian thực trên thiết bị nhẹ (IoT/edge)','Logistic, cây nhỏ, SVM tuyến tính','Giảm kích thước mô hình, lượng tử hóa']];
+const HQ={lab:'co',task:'lop',kind:'bang',pri:'chinh',goal:'nhom'};
+function qsHTML(){const q=(k,t,o)=>`<div class="q"><p>${t}</p><div>${o.map(([v,l])=>`<button type="button" data-q="${k}" data-v="${v}" aria-pressed="${HQ[k]==v}">${l}</button>`).join('')}</div></div>`;
+ let h=q('lab','1. Dữ liệu có nhãn (biết sẵn đáp án) không?',[['co','Có nhãn'],['khong','Không có nhãn']]);
+ if(HQ.lab=='co')h+=q('task','2. Cần dự đoán gì?',[['so','Một con số (hồi quy)'],['lop','Một lớp (phân loại)']])+q('kind','3. Dữ liệu dạng gì?',[['bang','Bảng'],['van','Văn bản'],['anh','Ảnh, âm thanh, chuỗi dài'],['it','Rất ít mẫu']])+q('pri','4. Ưu tiên điều gì?',[['giai','Dễ giải thích'],['chinh','Độ chính xác cao nhất'],['nhanh','Nhanh, chạy trên thiết bị nhẹ']]);
+ else h+=q('goal','2. Muốn làm gì?',[['nhom','Gom nhóm, cụm tròn, biết số cụm'],['hinh','Gom nhóm, hình dạng bất kỳ, có nhiễu'],['giam','Giảm chiều, trực quan hóa'],['bat','Phát hiện bất thường']]);return h}
+function recs(){const H=HQ,R=[],a=(id,w)=>{if(!R.some(r=>r[0]==id))R.push([id,w])};
+ if(H.lab=='khong'){({nhom:()=>a('kmeans','Cụm dạng tròn, kích thước tương đương; chọn K theo silhouette.'),hinh:()=>a('dbscan','Không cần biết trước số cụm, tự gắn nhãn nhiễu. Dữ liệu nhỏ cần xem cấu trúc nhiều mức thì dùng Hierarchical.'),giam:()=>a('pca','Giữ tối đa phương sai bằng các trục tuyến tính; trực quan hóa phi tuyến thì t-SNE hoặc UMAP.'),bat:()=>a('isolation','Không cần nhãn; đặt contamination bằng tỷ lệ bất thường ước lượng.')})[H.goal]();if(H.goal!='giam')a('pca','Nếu quá nhiều đặc trưng, giảm chiều trước khi gom cụm.');return R}
+ if(H.kind=='anh'){a('mlp','Dữ liệu phi cấu trúc: CNN cho ảnh, RNN/LSTM/Transformer cho chuỗi và văn bản (PyTorch, TensorFlow/Keras).');a('ensemble','Ít nhãn: CNN trích đặc trưng rồi SVM hoặc Random Forest làm bộ phân loại cuối.');return R}
+ if(H.kind=='van'){if(H.task=='lop'){a('naive-bayes','Baseline cực nhanh cho văn bản, tốt khi ít dữ liệu.');a('logistic','TF-IDF + Logistic: mạnh và giải thích được trọng số từng từ.');a('svm','SVM tuyến tính hợp với chiều rất cao như văn bản.')}else a('linear','TF-IDF + Ridge cho hồi quy trên văn bản.');return R}
+ if(H.task=='so'){if(H.kind=='it')a('linear','Ít mẫu: mô hình đơn giản có phạt (Ridge) để tránh overfitting.');if(H.pri=='chinh'){a('boosting','Thường chính xác nhất trên dữ liệu bảng; nhớ early stopping.');a('forest','Mạnh ngay từ đầu, ít tinh chỉnh.')}else if(H.pri=='giai'){a('linear','Hệ số cho biết ảnh hưởng từng biến; Ridge khi đa cộng tuyến, Lasso để loại biến.');a('tree','Luật if-then cho người không chuyên.')}else a('linear','Nhẹ nhất, chạy tốt trên thiết bị biên; dùng SGD khi dữ liệu rất lớn.');a('linear','Luôn chạy làm baseline trước.');return R}
+ if(H.kind=='it'){a('naive-bayes','Huấn luyện tức thì, ổn với rất ít dữ liệu.');a('logistic','Baseline ổn định.');a('svm','Lề lớn nhất, ít overfitting khi chọn C hợp lý.');a('knn','Trực quan, không cần huấn luyện.');return R}
+ if(H.pri=='chinh'){a('boosting','XGBoost/LightGBM/CatBoost thường thắng ở dữ liệu bảng; dữ liệu mất cân bằng thì thêm trọng số lớp.');a('forest','Ổn định, ít tinh chỉnh, có độ quan trọng đặc trưng.');a('ensemble','Stacking để vắt thêm vài phần trăm cuối.')}
+ else if(H.pri=='giai'){a('logistic','Hệ số và odds ratio dễ giải thích, có xác suất.');a('tree','Luật if-then trình bày được ngay.')}
+ else{a('logistic','Nhẹ, nhanh, hợp thiết bị IoT/edge.');a('tree','Cây nhỏ chạy rất nhanh.');a('svm','SVM tuyến tính gọn nhẹ.')}
+ a('logistic','Luôn chạy làm baseline trước.');return R}
+const resHTML=()=>'<h2>Nên thử</h2>'+recs().map(([id,w])=>`<a class="rec" href="#${id}"><b>${NM[id]}</b><span>${w}</span><em>Mở mô phỏng →</em></a>`).join('')+`<p class="foot" style="margin:0">Thước đo: ${HQ.lab=='khong'?'silhouette hoặc đánh giá của chuyên gia':HQ.task=='so'?'MAE, RMSE, R²':'Accuracy, F1, ROC-AUC; dữ liệu mất cân bằng thì ưu tiên F1 và PR-AUC'}.</p>`;
+const SECN={sup:'Học có giám sát',uns:'Học không giám sát',nn:'Mạng nơ-ron',ens:'Kết hợp'};
+function overview(){return `<header class="band hero"><p class="grp">Mô phỏng trực quan theo tài liệu “Các thuật toán Machine Learning phổ biến”</p><h1>Chọn thuật toán, rồi xem nó học</h1>
+<p class="lede">Machine Learning chia thành ba nhóm. <b style="color:var(--ink)">Có giám sát</b>: dữ liệu có nhãn, gồm hồi quy (dự đoán số) và phân loại (dự đoán lớp). <b style="color:var(--ink)">Không giám sát</b>: không có nhãn, gồm gom cụm, giảm chiều, phát hiện bất thường. <b style="color:var(--ink)">Tăng cường</b>: tác tử học qua thưởng/phạt (robot, trò chơi, điều khiển), nằm ngoài phạm vi tài liệu này. Trả lời vài câu bên dưới để được gợi ý, hoặc mở thẳng một trong 14 mô phỏng.</p></header>
+<section class="band" style="padding-top:0"><div class="pick"><div class="qs" id="qs">${qsHTML()}</div><div class="res" id="res">${resHTML()}</div></div></section>
+<section class="band sec"><h2>Tất cả mô phỏng</h2><div class="grid">${SIMS.map(s=>`<a href="#${s.id}"><b>${NM[s.id]}</b><span>${SECN[s.sec]}</span></a>`).join('')}</div></section>
+<section class="band sec"><h2>Bảng chọn nhanh</h2><table class="stack"><thead><tr><th>Tình huống</th><th>Thuật toán gợi ý</th></tr></thead><tbody>${QUICK.map(([t,ids])=>`<tr><td>${t}</td><td>${ids.map(i=>`<a href="#${i}">${NM[i]}</a>`).join('')}</td></tr>`).join('')}</tbody></table></section>
+<section class="band sec"><h2>Quy trình chung cho mọi thuật toán</h2><ol class="flow"><li>Làm sạch dữ liệu, xử lý giá trị thiếu, mã hóa biến phân loại.</li><li>Chia train/test hoặc dùng cross-validation. Không để rò rỉ dữ liệu: chỉ fit bộ chuẩn hóa trên tập train, nên dùng Pipeline.</li><li>Chạy baseline đơn giản trước (Logistic/Linear), sau đó mới thử mô hình phức tạp.</li><li>Chọn thước đo đúng bài toán: Accuracy/F1/ROC-AUC/PR-AUC cho phân loại (mất cân bằng thì ưu tiên F1, PR-AUC); MAE/RMSE/R² cho hồi quy.</li><li>Tinh chỉnh siêu tham số bằng GridSearchCV hoặc RandomizedSearchCV.</li></ol></section>
+<section class="band sec"><h2>Tóm tắt theo tiêu chí</h2><table class="stack"><thead><tr><th>Tiêu chí</th><th>Lựa chọn tốt</th><th>Lưu ý</th></tr></thead><tbody>${CRIT.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></section>
+<section class="band sec"><h2>Lưu ý quan trọng khi triển khai</h2><div class="cards">
+<div class="card"><h3>Chống rò rỉ dữ liệu</h3><p>Mọi bước tiền xử lý, phân cụm, giảm chiều đều fit chỉ trên train; dùng Pipeline để tự động hóa.</p></div>
+<div class="card"><h3>Cross-validation đúng cách</h3><p>Chuỗi thời gian dùng TimeSeriesSplit; dữ liệu mất cân bằng dùng StratifiedKFold.</p></div>
+<div class="card"><h3>Bắt đầu đơn giản</h3><p>Baseline Logistic/Linear, rồi Random Forest, rồi boosting; chỉ chuyển sang Deep Learning khi có lý do (dữ liệu phi cấu trúc, rất nhiều dữ liệu).</p></div>
+<div class="card"><h3>Đánh giá theo nghiệp vụ</h3><p>Chi phí bỏ sót (false negative) và báo nhầm (false positive) khác nhau, nên chọn ngưỡng quyết định cho phù hợp.</p></div>
+<div class="card"><h3>Giải thích mô hình</h3><p>Hệ số (Linear/Logistic), export_text (cây), độ quan trọng đặc trưng, SHAP/LIME cho mô hình phức tạp.</p></div></div></section>`}
+
+/* ---------- định tuyến ---------- */
+const card=(h,p)=>`<div class="card"><h3>${h}</h3><p>${p}</p></div>`;
+function viewHTML(s){const i=SIMS.indexOf(s),pv=SIMS[i-1],nx=SIMS[i+1];
+ return `<header class="band vh"><p class="grp">${s.grp}</p><h1>${s.name}</h1><p class="lede">${s.idea}</p></header>
+<section class="band lab"><div><div class="fig" id="fig"></div><p class="hint">${s.hint}</p></div><div class="panel"><div class="ctrls">${s.ui()}</div><div class="read" id="read"></div>${s.extra?s.extra():''}</div></section>
+<section class="band notes"><div class="cards">${card('Khi nào dùng',s.when)}${card('Ưu điểm',s.pros)}${card('Nhược điểm',s.cons)}${card('Ví dụ',s.ex)}</div>${s.more||''}
+${s.code.map((c,k)=>`<details class="code"${k?'':' open'}><summary>Code Python: ${c.t}</summary><div class="cpw"><button type="button" class="bt" data-copy="${k}">Chép code</button></div><pre><code>${esc(c.c)}</code></pre></details>`).join('')}
+<nav class="pn"><a href="#${pv?pv.id:'chon'}">← ${pv?NM[pv.id]:'Chọn thuật toán'}</a>${nx?`<a href="#${nx.id}">${NM[nx.id]} →</a>`:'<a href="#chon">Về trang chọn thuật toán</a>'}</nav></section>`}
+function bind(v){for(const i of $$('input[type=range]',v)){i.value=SIM.o[i.id];const out=$('#o-'+i.id),show=()=>out.textContent=' '+FMT[i.id](+i.value);show();i.oninput=()=>{SIM.o[i.id]=+i.value;show();SIM.change&&SIM.change(i.id);redraw()}}
+ for(const g of $$('.ch',v)){const id=g.dataset.id,set=()=>$$('button',g).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==String(SIM.o[id])));set();g.onclick=e=>{const b=e.target.closest('button');if(!b)return;SIM.o[id]=b.dataset.v;set();SIM.change&&SIM.change(id);redraw()}}
+ for(const b of $$('[data-act]',v))b.onclick=()=>{SIM.act(b.dataset.act);redraw()}}
+function tabs(cur){let h=`<a href="#chon"${cur=='chon'?' aria-current="page"':''}>Chọn thuật toán</a>`,last='';for(const s of SIMS){if(s.sec!=last){h+='<i></i>';last=s.sec}h+=`<a href="#${s.id}"${cur==s.id?' aria-current="page"':''}>${NM[s.id]}</a>`}$('#tabs').innerHTML=h;const a=$('#tabs [aria-current]');if(a)a.scrollIntoView({block:'nearest',inline:'center'})}
+function show(){const id=(location.hash||'#chon').slice(1),s=SIMS.find(x=>x.id==id);if(FIG){FIG.ro.disconnect();FIG=null}cancelAnimationFrame(RAF);RAF=0;tabs(s?s.id:'chon');const v=$('#view');
+ if(!s){SIM=null;v.innerHTML=overview();$('#qs').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;HQ[b.dataset.q]=b.dataset.v;$('#qs').innerHTML=qsHTML();$('#res').innerHTML=resHTML()};document.title='Mô phỏng thuật toán ML';window.scrollTo(0,0);return}
+ SIM=s;if(!s.ready){s.init();s.ready=1}v.innerHTML=viewHTML(s);bind(v);FIG=mkFig($('#fig'));if(s.mount)s.mount(v);document.title=NM[s.id]+' · Mô phỏng ML';window.scrollTo(0,0);redraw();go()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(!b||!SIM)return;const t=SIM.code[+b.dataset.copy].c;try{navigator.clipboard.writeText(t).then(()=>b.textContent='Đã chép',()=>b.textContent='Trình duyệt chặn chép')}catch(_){b.textContent='Trình duyệt chặn chép'}});
+addEventListener('hashchange',show);show();
+}
+</script>
+</body></html>
